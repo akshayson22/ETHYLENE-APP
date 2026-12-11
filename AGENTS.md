@@ -14,8 +14,11 @@
   the 15-day budget or invent equilibrium: label end values separately from the
   documented settled-tail indicator. Keep chart/export samples <=1200, retain
   extrema, cancel stale work, and disable exports for changed inputs.
-- Use only the app-owned SVG mark and private presentation. Do not introduce
+- Use only the approved supplied avocado artwork/web package adaptation and private presentation. Do not introduce
   institutional names/logos, external trackers/fonts, backend polling or storage.
+- Variable temperature is the default, with a flat initial profile. Preserve
+  compact controls and optional sliders, normal scrolling under text zoom,
+  logo pause/reduced-motion behaviour, and a static source-artwork favicon.
 - Update Plots must run directly: no email prompt, acknowledgement requirement,
   email validation or privacy-database writer. Keep regression tests for direct
   POSTs and absent gate markup. Do not remove scientific validation or rate limits.

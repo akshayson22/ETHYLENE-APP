@@ -8,7 +8,7 @@
   <div class="dashboard-grid">
     <aside class="control-panel card" aria-labelledby="inputHeading">
       <div class="panel-heading"><div><p class="eyebrow">YOUR SCENARIO</p><h2 id="inputHeading">Model inputs</h2></div><button id="loadExample" type="button" class="text-button">Example</button></div>
-      <p class="panel-intro">Type a value, use the +/− controls or move a slider.</p>
+      <p class="panel-intro">Type a value or use +/−. Sliders are optional.</p>
       <form method="post" class="input-form" id="parameterForm" data-worker-url="{{ url_for('static', filename='js/simulation-worker.js', v=asset_version) }}">
         <div class="field-stack">
           {% for parameter in parameters %}
@@ -22,14 +22,15 @@
             <div class="slider-row"><input type="range" data-slider="{{ parameter.name }}" min="{{ parameter.slider_min }}" max="{{ parameter.slider_max }}" step="{{ parameter.step }}" value="{{ parameter.default }}" aria-label="{{ parameter.label }} slider"><span id="unit-{{ parameter.name }}">{{ parameter.unit }}</span></div>
           </div>
           {% endfor %}
-          <div class="parameter-field"><label for="profileMode">Temperature scenario</label><select id="profileMode"><option value="constant">Constant storage temperature</option><option value="supply">Variable supply-chain temperature</option></select></div>
-          <div class="parameter-field"><label for="profileDensity">Temperature points per day</label><select id="profileDensity">{% for n in range(1,11) %}<option value="{{ n }}">{{ n }}{% if n == 1 %} (default){% endif %}</option>{% endfor %}</select><p class="metric-note">Up to 10 editable intervals per day, plus the final endpoint.</p></div>
+          <div class="parameter-field scenario-field"><label for="profileMode">Temperature</label><select id="profileMode"><option value="supply" selected>Variable</option><option value="constant">Constant</option></select></div>
+          <div class="parameter-field scenario-field"><label for="profileDensity">Points / day</label><select id="profileDensity">{% for n in range(1,11) %}<option value="{{ n }}">{{ n }}</option>{% endfor %}</select></div>
           <input type="hidden" name="TemperatureProfile" id="temperatureProfileValue" value="{{ fields.get('TemperatureProfile', '') }}">
         </div>
-        <div class="auto-update-row"><label class="switch-label" for="autoUpdate"><input type="checkbox" id="autoUpdate" checked><span class="switch-track" aria-hidden="true"></span><span>Auto update</span></label><span class="subtle">After you pause typing</span></div>
+        <div class="input-options"><label><input type="checkbox" id="showSliders"> Show sliders</label></div>
+        <div class="auto-update-row"><label class="switch-label" for="autoUpdate"><input type="checkbox" id="autoUpdate" checked><span class="switch-track" aria-hidden="true"></span><span>Auto update</span></label></div>
         <div class="panel-actions"><button type="submit" name="update" class="btn primary">Update Plots</button><button type="submit" name="reset" class="btn secondary" formnovalidate>Reset</button></div>
       </form>
-      <p class="input-footnote">Illustrative inputs are not package recommendations. Replace them with your experimental conditions.</p>
+      <p class="input-footnote">Illustrative settings; validate with your experiment.</p>
     </aside>
 
     <div class="content-stack">
@@ -61,6 +62,7 @@
         <div class="guide-content">
           <h3>1. Describe the package</h3><p>Enter fruit mass in kilograms, storage temperature in °C, perforation diameter in micrometres (µm), perforation count, scavenger mass in grams, total package volume in litres and storage time in days. Package volume must leave at least 0.1 L of headspace after the model's fruit-volume estimate.</p>
           <h3>2. Explore one change at a time</h3><p>With Auto update on, the simulator recalculates after you pause typing. The +/− buttons and sliders make comparisons easy. Turn it off to edit several inputs before selecting Update Plots. Example loads illustrative settings; Reset clears the current scenario.</p>
+          <p>Variable temperature is selected by default with a flat profile at the input temperature. Choose Show sliders to reveal the optional fine-tuning controls. Compact controls keep all inputs together; small screens and enlarged text retain normal page scrolling rather than clipping options. The animated package mark adapts the supplied presentation artwork; its moving gases are illustrative, not live model results. Reduced-motion preferences and the pause control stop the animation.</p>
           <h3>3. Read values with their context</h3><p>An end value describes the end of the selected simulation, not necessarily equilibrium. A settled estimate is shown only when the final part of a curve meets the displayed stability check; this is a numerical indicator, not proof of thermodynamic equilibrium. If a curve is still changing, consider a longer simulation within the supported range.</p>
           <h3>Build a supply-chain temperature profile</h3><p>Select variable supply-chain temperature, then drag a temperature handle up or down. Each handle also supports arrow keys, Home and End; the point selector and temperature slider provide a touch-friendly alternative. Choose 1–10 points per day. Changing duration or point density resamples the current profile by linear interpolation; extending a journey holds its last temperature. Apply input temperature to all points resets the entire journey. Constant mode uses the temperature input everywhere. All three plots use the same duration. Variable temperatures are bounded to 0–30 °C and the original equations are evaluated every second; this is a scenario extension, not independent experimental validation.</p><p>The two rate cards compare temperatures independently at a stated reference oxygen concentration of 20.9%. CO₂ respiration uses the model's respiratory quotient of 0.85; ethylene production is expressed in µL kg⁻¹ h⁻¹. These are fruit production rates, not package concentrations or measured rates. The actual simulated package oxygen can reduce these rates.</p>
           <h3>4. Keep a useful record</h3><p>Copy summary copies numerical results to your device clipboard. Download CSV saves the displayed time-series samples on your device. Sampling keeps plots responsive; it does not change the model's one-second calculation step.</p>

@@ -151,6 +151,18 @@ python app.py
 This project is intended for educational and research purposes. Please cite the original publication if you use the model in your work.
 # Supply-chain scenarios
 
+Variable temperature is the default (initially flat at 8 °C). The compact input
+panel shows all parameters with short selectors and optional Show sliders.
+It fits the default controls at a tested 1366×768 laptop viewport; smaller or
+text-enlarged screens retain accessible page scrolling instead of clipping.
+The header animation adapts the package, gases and fruit from the owner-supplied
+`Avocado_Package_Animated_6_Sizes_HD.pptx`. `tools/build_brand_assets.py` extracts
+the unchanged source PNG and creates bounded 256/64 px web derivatives; the
+source image SHA-256 is `86e8d641ab139d24f8607a1c82570dfb5b50b5ec2db926cbe472770120a7a44b`.
+The original PowerPoint is read-only and is not shipped. Animation is lightweight
+CSS, illustrative (not gas-output-driven), pausable and disabled for reduced
+motion/printing; the favicon is deliberately static. No new runtime dependency.
+
 Defaults: fruit mass 0.5 kg, temperature 8 °C, perforation diameter 100 µm,
 20 perforations, scavenger 0 g, package volume 1 L, duration 5 days; auto update on.
 Choose constant storage or variable supply-chain temperature. The local editor

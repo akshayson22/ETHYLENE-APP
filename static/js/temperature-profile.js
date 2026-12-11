@@ -64,8 +64,8 @@ window.createTemperatureEditor = function(form, changed) {
   document.querySelector('#flattenProfile').addEventListener('click',()=>{rebuild(true);changed();});
   window.addEventListener('resize',()=>{if(points.length)draw();});
   return {
-    sync(name){if(name==='Test_days')rebuild();else if(name==='StorageTemperature' && mode.value==='constant')rebuild(true);},
-    reset(){mode.value='constant';density.value='1';selected=0;rebuild(true);},
+    sync(name){if(name==='Test_days')rebuild();else if(name==='StorageTemperature' && (mode.value==='constant'||points.every(p=>p.temperature===points[0].temperature)))rebuild(true);},
+    reset(){mode.value='supply';density.value='1';selected=0;rebuild(true);},
     values(){save();return mode.value==='supply'?points.map(p=>({...p})):undefined;},
     restore(){try{const saved=JSON.parse(hidden.value||'null');if(Array.isArray(saved)&&saved.length>=2&&saved.length<=151){points=saved;mode.value='supply';density.value=String(Math.max(1,Math.min(10,Math.round((saved.length-1)/duration()))));draw();return;}}catch{/* Ignore malformed form state; server validates independently. */}rebuild(true);}
   };

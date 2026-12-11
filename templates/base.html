@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#005caa">
   <meta name="description" content="Explore ethylene, oxygen and carbon dioxide inside avocado packages with a published research model.">
   <title>Ethylene Simulation · Avocado Packaging</title>
-  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/simulator-mark.svg', v=asset_version) }}">
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/avocado-favicon.png', v=asset_version) }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v=asset_version) }}">
   <script defer src="{{ url_for('static', filename='js/temperature-profile.js', v=asset_version) }}"></script>
   <script defer src="{{ url_for('static', filename='js/script.js', v=asset_version) }}"></script>
@@ -15,10 +15,13 @@
   <a class="skip-link" href="#simulator">Skip to simulator</a>
   <header class="site-header">
     <div class="header-inner">
+      <div class="brand-lockup">
       <a class="brand-home" href="./" aria-label="Ethylene Simulation home">
-        <img src="{{ url_for('static', filename='img/simulator-mark.svg', v=asset_version) }}" width="64" height="64" alt="" class="logo">
+        {% include '_animated_brand.html' %}
         <span class="brand-text"><strong>Ethylene Simulation</strong><span>INSIDE AVOCADO PACKAGING</span></span>
       </a>
+      <button type="button" class="text-button logo-motion-toggle" id="toggleLogoMotion" aria-pressed="false" aria-label="Pause or play the illustrative logo animation">Pause logo</button>
+      </div>
       <nav class="header-nav" aria-label="Application navigation">
         <a href="#simulator">Simulator</a>
         <a href="#resultsRegion">Results</a>

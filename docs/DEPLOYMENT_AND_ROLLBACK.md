@@ -1,5 +1,10 @@
 # Deployment and rollback
 
+The compact/default-variable release adds `_animated_brand.html` and two small
+PNG derivatives under static/img, all covered by existing template/static COPY.
+Verify favicon/artwork loading, pause/reduced-motion, optional slider visibility
+and default panel fit at 1366×768. No scientific recurrence or dependency changes.
+
 Temperature profiles require `static/js/temperature-profile.js` alongside the
 worker and script; all static files are already copied by the isolated image.
 Validate scalar/variable parity, 151-point bounds, pointer/keyboard/touch editor,

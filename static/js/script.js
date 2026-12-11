@@ -4,6 +4,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const spec=JSON.parse(document.querySelector("#simulatorConfig").textContent);
   const status=document.querySelector("#simulationStatus"), region=document.querySelector("#resultsRegion");
   const auto=document.querySelector("#autoUpdate"), csvButton=document.querySelector("#exportCsv"), copyButton=document.querySelector("#copySummary");
+  document.querySelector('#showSliders').addEventListener('change',event=>form.classList.toggle('show-sliders',event.target.checked));
+  const motionButton=document.querySelector('#toggleLogoMotion');
+  motionButton.addEventListener('click',()=>{const paused=document.querySelector('.brand-animation').classList.toggle('is-paused');motionButton.setAttribute('aria-pressed',String(paused));motionButton.textContent=paused?'Play logo':'Pause logo';});
   let worker=null,timer=null,generation=0,result=null,visible={oxygen:true,co2:true},resizeTimer,localUnavailable=false;
   const fmt=(n,d=2)=>Number.isFinite(n)?n.toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d}):"—";
   const el=(tag,text,className)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(className)node.className=className;return node;};
