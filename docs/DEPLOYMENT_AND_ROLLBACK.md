@@ -1,9 +1,10 @@
 # Deployment and rollback
 
-The compact/default-variable release adds `_animated_brand.html` and two small
-PNG derivatives under static/img, all covered by existing template/static COPY.
-Verify favicon/artwork loading, pause/reduced-motion, optional slider visibility
-and default panel fit at 1366×768. No scientific recurrence or dependency changes.
+The static-brand/balanced-input release uses `static/img/simulator-mark.svg` for
+both header and favicon. Animated template, pause UI, generated PNG derivatives
+and animation CSS are removed. Verify mark loading, optional sliders, 44 px
+controls, normal page scrolling and responsive panel layout. No scientific
+recurrence or dependency changes; existing static/template COPY is sufficient.
 
 Temperature profiles require `static/js/temperature-profile.js` alongside the
 worker and script; all static files are already copied by the isolated image.

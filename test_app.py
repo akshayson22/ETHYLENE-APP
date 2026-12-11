@@ -65,17 +65,17 @@ def test_release_assets_are_cached_but_results_are_not(monkeypatch):
     assert "immutable" not in stale.headers["Cache-Control"]
     page = client.get("/")
     assert page.headers["Cache-Control"] == "no-store"
-    assert b"ATB" not in page.data and b"avocado-favicon.png" in page.data
-    assert b"avocado-artwork.png" in page.data and b"toggleLogoMotion" in page.data
+    assert b"ATB" not in page.data and b"simulator-mark.svg" in page.data
+    assert b"toggleLogoMotion" not in page.data and b"brand-animation" not in page.data
     assert b'value="supply" selected' in page.data
 
 
-def test_supplied_artwork_is_local_small_and_loadable():
+def test_static_mark_is_local_small_and_loadable():
     client = webapp.app.test_client()
-    for name in ("avocado-artwork.png", "avocado-favicon.png"):
-        response = client.get(f"{webapp.APP_BASE_PATH}/static/img/{name}")
-        assert response.status_code == 200 and response.data.startswith(b"\x89PNG")
-        assert len(response.data) < 100_000
+    response = client.get(f"{webapp.APP_BASE_PATH}/static/img/simulator-mark.svg")
+    assert response.status_code == 200 and response.data.startswith(b"<svg")
+    assert len(response.data) < 2_000
+    assert b"<animate" not in response.data and b"<image" not in response.data
 
 
 def test_direct_simulation_requires_no_email_and_never_opens_database(tmp_path, monkeypatch):
