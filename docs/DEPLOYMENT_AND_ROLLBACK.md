@@ -12,8 +12,10 @@ Before release, run compilation, Ruff, all tests and coverage, dependency audit,
 The private deployment uses `APP_BASE_PATH=/researchapplications/ethyleneprediction`,
 `PRIVACY_STORAGE_MODE=disabled`, hash-locked dependencies and a release-SHA image.
 Only the ethylene container is replaced. Verify GET, static assets, POST simulation,
-reset, desktop/mobile layout and matching local/public health SHA. Emails are
-validated by the existing prompt for each request but are not stored.
+reset, desktop/mobile layout and matching local/public health SHA. Simulations run
+directly without email or acknowledgement. The legacy storage environment flag
+is harmless compatibility configuration; the application contains no database
+writer or email-collection path, even if an old environment enables that flag.
 
 On failure, the PACK deployer restores the previous container image, without
 resetting source history or restarting unrelated workloads. Record the previous

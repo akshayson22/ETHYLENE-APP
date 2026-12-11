@@ -1,6 +1,8 @@
 # Stateless ATB deployment
 
-This profile serves the application at `/ethyleneprediction/` while keeping all analysis request data in memory only. `PRIVACY_STORAGE_MODE=disabled` validates the access email and notice acknowledgement but does not write them to SQLite, logs, or another service. Nginx access logging is disabled for the route.
+Historical profile only. ATB hosting is retired; do not enable or restart it.
+The active private-VM deployment is documented in `docs/DEPLOYMENT_AND_ROLLBACK.md`.
+The application no longer has an email/acknowledgement gate or database writer.
 
 The service binds only to `127.0.0.1:8002`, runs without privileges, and receives writable temporary space only through systemd `PrivateTmp`. It must not receive a database volume, analytics integration, email exporter, or persistent upload directory.
 

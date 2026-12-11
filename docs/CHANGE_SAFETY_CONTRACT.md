@@ -1,6 +1,10 @@
 # Change-safety contract
 
-Protected behavior includes every published scientific equation and bound, the one-second simulation time step, form fields, plot meaning, public routes, responsive layout, and email-consent prompt.
+Protected behavior includes every published scientific equation and bound, the
+one-second simulation time step, scientific form fields, plot meaning, public
+routes and responsive layout. The owner explicitly requested complete removal
+of the email/acknowledgement gate on 11 December 2026. Preserve direct simulation
+access and do not reintroduce email collection or storage.
 
 Every change must identify scientific, API, privacy, performance, and deployment impact. Run compilation, Ruff, all tests with branch coverage at or above 77%, deterministic scientific and route contracts, dependency audit, and desktop/mobile smoke checks. Do not add external services, polling, or persistent simulation results.
 

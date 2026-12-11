@@ -2,9 +2,9 @@
 
 **Live App:** [DigiFruit Ethylene Prediction](https://digifruitconsole.com/researchapplications/ethyleneprediction/)
 
-The active private-VM deployment is isolated and stateless. The existing email
-prompt validates the current access request but stores no email or simulation
-record. ATB hosting remains retired. See `docs/DEPLOYMENT_AND_ROLLBACK.md` and
+The active private-VM deployment is isolated and stateless. Update Plots runs
+directly without an email prompt or acknowledgement gate. No email collection,
+database or simulation archive exists. ATB hosting remains retired. See `docs/DEPLOYMENT_AND_ROLLBACK.md` and
 PACK_PAGE `vm/ethylene/README.md` for deployment and rollback.
 
 This project is a web-based scientific model for simulating gas concentrations in modified-atmosphere packaging (MAP) for avocados. It converts the validated desktop calculation workflow into a user-friendly web interface suitable for local use or container deployment.

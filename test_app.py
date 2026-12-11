@@ -9,9 +9,6 @@ from calculations import run_simulation
 
 
 VALID_FORM = {
-    "collector_email": "researcher@example.org",
-    "privacy_notice_ack": "on",
-    "privacy_notice_version": "2026-10-01",
     "Wp": "1",
     "StorageTemperature": "5",
     "Perforationdiamicron": "100",
@@ -23,14 +20,22 @@ VALID_FORM = {
 
 
 def test_scientific_regression_contract():
-    result = run_simulation({key: float(value) for key, value in VALID_FORM.items()
-                             if key not in {"collector_email", "privacy_notice_ack", "privacy_notice_version"}})
+    result = run_simulation({key: float(value) for key, value in VALID_FORM.items()})
     assert result["errors"] == []
     assert len(result["TimesInDays"]) == 87
     assert float(result["Oxy_pct"][-1]) == pytest.approx(20.8322469399)
     assert float(result["CO2_pct"][-1]) == pytest.approx(0.0575773996)
     assert float(result["FinalEthy_ppm"][-1]) == pytest.approx(0.0067764988)
     assert math.isfinite(result["qryanmax_ppm"])
+
+
+@pytest.mark.parametrize("field,value", [("Vl", 0.5), ("Wp", 7), ("NumberofPerfo", 201), ("Perforationdiamicron", 901), ("StorageTemperature", 31), ("Test_days", 16), ("mryan", 6)])
+def test_scientific_limits_remain_enforced(field, value):
+    params = {key: float(item) for key, item in VALID_FORM.items()}
+    params[field] = value
+    result = run_simulation(params)
+    assert result["errors"]
+    assert "TimesInDays" not in result
 
 
 def test_health_route_and_security_headers(monkeypatch):
@@ -51,48 +56,39 @@ def test_private_vm_base_path_in_isolated_process():
     subprocess.run([sys.executable, "-c", code], env={**os.environ, "APP_BASE_PATH": "/researchapplications/ethyleneprediction", "PRIVACY_STORAGE_MODE": "disabled"}, check=True, timeout=30)
 
 
-def test_valid_request_records_bounded_privacy_decision(tmp_path, monkeypatch):
-    database = tmp_path / "privacy.sqlite3"
-    monkeypatch.setenv("PRIVACY_DB_PATH", str(database))
-    response = webapp.app.test_client().post("/", data=VALID_FORM)
-    assert response.status_code == 200
-    assert b"data:image/png;base64" in response.data
+def test_direct_simulation_requires_no_email_and_never_opens_database(tmp_path, monkeypatch):
     import sqlite3
-    with sqlite3.connect(database) as connection:
-        assert connection.execute("SELECT email, notice_version, purpose FROM privacy_decisions").fetchone() == (
-            "researcher@example.org", "2026-10-01", "analysis_access")
-
-
-def test_invalid_request_does_not_log_email(tmp_path, monkeypatch):
     database = tmp_path / "privacy.sqlite3"
     monkeypatch.setenv("PRIVACY_DB_PATH", str(database))
-    invalid = dict(VALID_FORM, collector_email="not-an-email", Wp="invalid")
-    response = webapp.app.test_client().post("/", data=invalid)
-    assert response.status_code == 200
-    assert b"valid email address" in response.data
-    assert not database.exists()
-
-
-def test_stateless_deployment_validates_but_does_not_store_email(tmp_path, monkeypatch):
-    database = tmp_path / "privacy.sqlite3"
-    monkeypatch.setenv("PRIVACY_DB_PATH", str(database))
-    monkeypatch.setattr(webapp, "PRIVACY_STORAGE_ENABLED", False)
+    monkeypatch.setenv("PRIVACY_STORAGE_MODE", "sqlite")
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Simulation must not open a database")
+    monkeypatch.setattr(sqlite3, "connect", forbidden)
     response = webapp.app.test_client().post("/", data=VALID_FORM)
     assert response.status_code == 200
     assert b"data:image/png;base64" in response.data
     assert not database.exists()
-    assert b"are not stored by this deployment" in response.data
 
 
-def test_privacy_notice_is_required(tmp_path, monkeypatch):
-    database = tmp_path / "privacy.sqlite3"
-    monkeypatch.setenv("PRIVACY_DB_PATH", str(database))
-    form = dict(VALID_FORM)
-    form.pop("privacy_notice_ack")
-    response = webapp.app.test_client().post("/", data=form)
-    assert response.status_code == 200
-    assert b"acknowledge the current privacy notice" in response.data
-    assert not database.exists()
+def test_email_gate_is_absent_and_legacy_fields_are_ignored():
+    client = webapp.app.test_client()
+    for data in (None, dict(VALID_FORM, collector_email="unused@example.test", privacy_notice_ack="", privacy_notice_version="old")):
+        response = client.get("/") if data is None else client.post("/", data=data)
+        page = response.get_data(as_text=True)
+        for removed in ("data-email-modal", "collector_email", "privacy_notice_ack", "Enter email address", "unused@example.test"):
+            assert removed not in page
+        if data:
+            assert "data:image/png;base64" in page
+
+
+def test_reset_and_invalid_scientific_input_work_without_gate():
+    client = webapp.app.test_client()
+    reset = client.post("/", data={"reset": "1"})
+    assert reset.status_code == 200 and b"data:image/png;base64" not in reset.data
+    invalid = client.post("/", data=dict(VALID_FORM, Wp="invalid"))
+    assert invalid.status_code == 200
+    assert b"could not convert string to float" in invalid.data
+    assert b"data:image/png;base64" not in invalid.data
 
 
 def test_body_and_rate_limits(monkeypatch):
