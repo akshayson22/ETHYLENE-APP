@@ -1,120 +1,69 @@
 {% extends "base.html" %}
 {% block content %}
+  <section class="workspace-heading" aria-labelledby="workspaceTitle">
+    <div><p class="eyebrow">PACKAGING SCENARIO LAB</p><h1 id="workspaceTitle">Small changes. Clearer insight.</h1><p>Explore how your package, fruit and storage conditions shape the gas atmosphere.</p></div>
+    <span class="research-badge"><span aria-hidden="true"></span> Published research model</span>
+  </section>
+
   <div class="dashboard-grid">
-    <aside class="card control-panel fade-in">
-      <div class="panel-shell">
-        <h2 class="card-title">Model Inputs</h2>
-
-        <form method="post" class="input-form">
-
-          <div class="field-stack">
-            <div class="field">
-              <label>Fruit Mass</label>
-              <input type="number" step="any" name="Wp" value="{{ fields.Wp }}" placeholder="kg" required />
-              <span class="unit">kg</span>
+    <aside class="control-panel card" aria-labelledby="inputHeading">
+      <div class="panel-heading"><div><p class="eyebrow">YOUR SCENARIO</p><h2 id="inputHeading">Model inputs</h2></div><button id="loadExample" type="button" class="text-button">Example</button></div>
+      <p class="panel-intro">Type a value, use the +/− controls or move a slider.</p>
+      <form method="post" class="input-form" id="parameterForm" data-worker-url="{{ url_for('static', filename='js/simulation-worker.js', v=asset_version) }}">
+        <div class="field-stack">
+          {% for parameter in parameters %}
+          <div class="parameter-field">
+            <label for="field-{{ parameter.name }}">{{ parameter.label }} <span class="field-unit">{{ parameter.unit }}</span></label>
+            <div class="stepper">
+              <button type="button" class="step-button" data-step="{{ parameter.name }}" data-direction="-1" aria-label="Decrease {{ parameter.label }}">−</button>
+              <input id="field-{{ parameter.name }}" type="number" name="{{ parameter.name }}" value="{{ fields.get(parameter.name, '') }}"{% if parameter.get('min') is not none %} min="{{ parameter.min }}"{% endif %}{% if parameter.get('max') is not none %} max="{{ parameter.max }}"{% endif %} step="{{ parameter.get('input_step', 'any') }}" inputmode="decimal" required aria-describedby="unit-{{ parameter.name }}">
+              <button type="button" class="step-button" data-step="{{ parameter.name }}" data-direction="1" aria-label="Increase {{ parameter.label }}">+</button>
             </div>
-
-            <div class="field">
-              <label>Temperature</label>
-              <input type="number" step="any" name="StorageTemperature" value="{{ fields.StorageTemperature }}" placeholder="&deg;C" required />
-              <span class="unit">&deg;C</span>
-            </div>
-
-            <div class="field">
-              <label>Perforation Diameter</label>
-              <input type="number" step="any" name="Perforationdiamicron" value="{{ fields.Perforationdiamicron }}" placeholder="&micro;m" required />
-              <span class="unit">&micro;m</span>
-            </div>
-
-            <div class="field">
-              <label>Number of Perforations</label>
-              <input type="number" step="1" name="NumberofPerfo" value="{{ fields.NumberofPerfo }}" placeholder="count" required />
-              <span class="unit">#</span>
-            </div>
-
-            <div class="field">
-              <label>Scavenger Mass</label>
-              <input type="number" step="any" name="mryan" value="{{ fields.mryan }}" placeholder="g" required />
-              <span class="unit">g</span>
-            </div>
-
-            <div class="field">
-              <label>Package Volume</label>
-              <input type="number" step="any" name="Vl" value="{{ fields.Vl }}" placeholder="L" required />
-              <span class="unit">L</span>
-            </div>
-
-            <div class="field">
-              <label>Time</label>
-              <input type="number" step="any" name="Test_days" value="{{ fields.Test_days }}" placeholder="days" required />
-              <span class="unit">days</span>
-            </div>
+            <div class="slider-row"><input type="range" data-slider="{{ parameter.name }}" min="{{ parameter.slider_min }}" max="{{ parameter.slider_max }}" step="{{ parameter.step }}" value="{{ parameter.default }}" aria-label="{{ parameter.label }} slider"><span id="unit-{{ parameter.name }}">{{ parameter.unit }}</span></div>
           </div>
-
-          <div class="actions panel-actions">
-            <button type="submit" name="update" class="btn primary">Update Plots</button>
-            <button type="submit" name="reset" class="btn ghost">Reset</button>
-          </div>
-        </form>
-      </div>
+          {% endfor %}
+        </div>
+        <div class="auto-update-row"><label class="switch-label" for="autoUpdate"><input type="checkbox" id="autoUpdate" checked><span class="switch-track" aria-hidden="true"></span><span>Auto update</span></label><span class="subtle">After you pause typing</span></div>
+        <div class="panel-actions"><button type="submit" name="update" class="btn primary">Update Plots</button><button type="submit" name="reset" class="btn secondary" formnovalidate>Reset</button></div>
+      </form>
+      <p class="input-footnote">Illustrative inputs are not package recommendations. Replace them with your experimental conditions.</p>
     </aside>
 
     <div class="content-stack">
-      {% if errors and errors|length > 0 %}
-        <section class="card warning-panel slide-down">
-          <div class="alert">
-            {% for e in errors %}
-              <div class="alert-item">&bull; {{ e }}</div>
-            {% endfor %}
+      <noscript><p class="warning-panel">JavaScript is disabled. Enter your inputs and select Update Plots to use the server calculation. Automatic updates and local exports need JavaScript.</p></noscript>
+      <div class="results-toolbar"><div id="simulationStatus" role="status" aria-live="polite">Enter your conditions or load the example to begin.</div><div class="result-actions"><button type="button" class="btn small secondary" id="copySummary" disabled>Copy summary</button><button type="button" class="btn small secondary" id="exportCsv" disabled>Download CSV</button></div></div>
+      {% if errors %}<div class="warning-panel" role="alert">{% for error in errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+      <section id="resultsRegion" aria-labelledby="resultsHeading" aria-busy="false">
+        <div class="section-heading"><div><p class="eyebrow">PREDICTED ATMOSPHERE</p><h2 id="resultsHeading">See the whole story</h2></div><span class="status-chip">One-second model step</span></div>
+        <div class="plots">
+          <article class="plot-card card"><div class="plot-heading"><h3>Oxygen &amp; carbon dioxide</h3><span>Concentration · %</span></div><div class="plot-frame" id="chartOxygen">{% if plot1_b64 %}<img src="data:image/png;base64,{{ plot1_b64 }}" alt="Oxygen and CO2 plot">{% else %}<div class="empty-state"><span class="empty-symbol" aria-hidden="true">↗</span><p>Your oxygen and carbon dioxide curves will appear here.</p></div>{% endif %}</div></article>
+          <article class="plot-card card"><div class="plot-heading"><h3>Ethylene</h3><span>Concentration · ppm</span></div><div class="plot-frame" id="chartEthylene">{% if plot2_b64 %}<img src="data:image/png;base64,{{ plot2_b64 }}" alt="Ethylene plot">{% else %}<div class="empty-state"><span class="empty-symbol" aria-hidden="true">↗</span><p>Your ethylene curve will appear here.</p></div>{% endif %}</div></article>
+        </div>
+        <section class="numerical-section" aria-labelledby="numericalHeading"><div class="section-heading"><div><p class="eyebrow">BEYOND THE CURVES</p><h2 id="numericalHeading">Numerical insights</h2></div></div>
+          <div id="metricsRegion">
+            {% if summary and summary.gases %}
+            <div class="metric-grid">{% for gas in summary.gases %}<article class="metric-card"><h3 class="metric-label">{{ gas.label }} · end value</h3><div class="metric-value">{{ '%.2f'|format(gas.end) if gas.end is not none else 'Unavailable' }} <small>{{ gas.unit }}</small></div><p class="metric-note">{% if gas.settled %}Stable final tail; settled estimate available.{% else %}Not yet settled within this simulation.{% endif %}</p></article>{% endfor %}</div>
+            {% else %}
+            <div class="empty-metrics card"><p>End values, settled estimates and scenario diagnostics will appear after a calculation.</p></div>
+            {% endif %}
           </div>
+          <div id="diagnosticsRegion"></div>
         </section>
-      {% endif %}
-
-      <section class="card analysis-panel pop-in">
-        {% if plot1_b64 or plot2_b64 %}
-          <div class="plots">
-            {% if plot1_b64 %}
-              <article class="plot-card">
-                <h3>Predicted O&#8322; &amp; CO&#8322;</h3>
-                <div class="plot-frame">
-                  <img src="data:image/png;base64,{{ plot1_b64 }}" alt="Oxygen and CO2 plot" />
-                </div>
-              </article>
-            {% endif %}
-
-            {% if plot2_b64 %}
-              <article class="plot-card">
-                <h3>Predicted C&#8322;H&#8324;</h3>
-                <div class="plot-frame">
-                  <img src="data:image/png;base64,{{ plot2_b64 }}" alt="Ethylene plot" />
-                </div>
-              </article>
-            {% endif %}
-          </div>
-        {% else %}
-          <div class="empty-state">
-            <p>Enter inputs and click <strong>Update Plots</strong> to see predictions.</p>
-          </div>
-        {% endif %}
       </section>
 
-      {% if extra_info and (extra_info.scavenger_done_day is not none or extra_info.rem_scavenger_capacity_ppm is not none) %}
-        <section class="card info-panel tilt-in">
-          <h2 class="card-title">Scavenger Summary</h2>
-          <ul class="kv">
-            <li><span>Capacity (qryanmax):</span><b>{{ "%.4f"|format(extra_info.qryanmax_ppm) }} ppm</b></li>
-            <li><span>Remaining capacity:</span><b>{{ "%.4f"|format(extra_info.rem_scavenger_capacity_ppm) if extra_info.rem_scavenger_capacity_ppm is not none else "&mdash;"|safe }}</b></li>
-            <li><span>Capacity finished at (day):</span><b>{{ "%.4f"|format(extra_info.scavenger_done_day) if extra_info.scavenger_done_day is not none else "Not exhausted" }}</b></li>
-          </ul>
-          <p class="source-note">
-            Based on the published 2024 model.
-            <a href="https://doi.org/10.1016/j.postharvbio.2023.112734" target="_blank" rel="noopener">
-              Postharvest Biology and Technology, 209, 112734
-            </a>
-          </p>
-        </section>
-      {% endif %}
+      <details class="guide-card card" id="modelGuide">
+        <summary><span><span class="eyebrow">QUICK GUIDE</span><strong>Understand your scenario</strong></span><span class="details-chevron" aria-hidden="true">+</span></summary>
+        <div class="guide-content">
+          <h3>1. Describe the package</h3><p>Enter fruit mass in kilograms, storage temperature in °C, perforation diameter in micrometres (µm), perforation count, scavenger mass in grams, total package volume in litres and storage time in days. Package volume must leave at least 0.1 L of headspace after the model's fruit-volume estimate.</p>
+          <h3>2. Explore one change at a time</h3><p>With Auto update on, the simulator recalculates after you pause typing. The +/− buttons and sliders make comparisons easy. Turn it off to edit several inputs before selecting Update Plots. Example loads illustrative settings; Reset clears the current scenario.</p>
+          <h3>3. Read values with their context</h3><p>An end value describes the end of the selected simulation, not necessarily equilibrium. A settled estimate is shown only when the final part of a curve meets the displayed stability check; this is a numerical indicator, not proof of thermodynamic equilibrium. If a curve is still changing, consider a longer simulation within the supported range.</p>
+          <h3>4. Keep a useful record</h3><p>Copy summary copies numerical results to your device clipboard. Download CSV saves the displayed time-series samples on your device. Sampling keeps plots responsive; it does not change the model's one-second calculation step.</p>
+          <p>Ethylene exposure is the time integral of simulated package concentration in ppm·h, not a measured biological dose. Remaining scavenger capacity is a modelled ppm-equivalent quantity, not a measured gas-removal capacity. Charts retain the full time span, key extrema and capacity-exhaustion event within a bounded sample budget.</p>
+          <h3>Local and private by design</h3><p>Automatic calculations run on your device, without an account, email gate, saved history or background polling. If local calculation is unavailable, the normal form can request a server calculation. No simulation record is archived by this application. Clipboard and downloads occur only when you choose them.</p>
+          <p class="guide-limitation">The model represents specified avocado-package conditions. It does not replace experimental calibration, gas measurements, sensory assessment or food-safety testing.</p>
+        </div>
+      </details>
     </div>
   </div>
-
+  <script type="application/json" id="simulatorConfig">{{ parameters|tojson }}</script>
 {% endblock %}

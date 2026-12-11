@@ -11,6 +11,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from calculations import run_simulation
+from presentation import PARAMETERS, parse_parameters, summarize
 
 APP_BASE_PATH = os.environ.get("APP_BASE_PATH", "/ethyleneprediction").rstrip("/")
 if APP_BASE_PATH not in {"", "/ethyleneprediction", "/researchapplications/ethyleneprediction"}:
@@ -21,6 +22,11 @@ app = Flask(
     static_url_path=f"{APP_BASE_PATH}/static"
 )
 app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
+
+
+@app.context_processor
+def simulation_controls():
+    return {"parameters": PARAMETERS, "asset_version": release_sha()}
 
 
 def release_sha():
@@ -93,6 +99,8 @@ def enforce_rate_limit():
 def apply_security_headers(response):
     if request.endpoint != "static":
         response.headers.setdefault("Cache-Control", "no-store")
+    elif os.environ.get("APP_RELEASE_SHA") and request.args.get("v") == os.environ["APP_RELEASE_SHA"]:
+        response.headers["Cache-Control"] = "public, max-age=604800, immutable"
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -123,6 +131,7 @@ def index():
     plot1_b64 = None
     plot2_b64 = None
     extra_info = {}
+    summary = None
 
     if request.method == "POST":
         # Reset action
@@ -141,20 +150,13 @@ def index():
             fields["Test_days"] = request.form.get("Test_days", "").strip()
 
             # Convert to floats (validation will happen in run_simulation too)
-            params = {
-                "Wp": float(fields["Wp"]),
-                "StorageTemperature": float(fields["StorageTemperature"]),
-                "Perforationdiamicron": float(fields["Perforationdiamicron"]),
-                "NumberofPerfo": float(fields["NumberofPerfo"]),
-                "mryan": float(fields["mryan"]),
-                "Vl": float(fields["Vl"]),
-                "Test_days": float(fields["Test_days"]),
-            }
+            params = parse_parameters(fields)
 
             result = run_simulation(params)
             errors = result.get("errors", [])
 
             if not errors:
+                summary = summarize(result, params)
                 # Plot 1: O2 + CO2
                 fig1 = plt.figure(figsize=(6, 4))
                 ax1 = fig1.add_subplot(111)
@@ -195,6 +197,7 @@ def index():
         plot1_b64=plot1_b64,
         plot2_b64=plot2_b64,
         extra_info=extra_info,
+        summary=summary,
     )
 
 

@@ -1,0 +1,9 @@
+[
+  {"name":"Wp","label":"Fruit mass","unit":"kg","min":0.000001,"max":6,"step":0.05,"input_step":"any","slider_min":0.05,"slider_max":6,"default":1},
+  {"name":"StorageTemperature","label":"Temperature","unit":"°C","min":-273.14,"max":30,"step":0.5,"input_step":"any","slider_min":0,"slider_max":30,"default":10},
+  {"name":"Perforationdiamicron","label":"Perforation diameter","unit":"µm","min":0,"max":900,"step":10,"input_step":"any","slider_min":0,"slider_max":900,"default":100},
+  {"name":"NumberofPerfo","label":"Number of perforations","unit":"count","min":0,"max":200,"step":1,"input_step":1,"integer":true,"slider_min":0,"slider_max":200,"default":10},
+  {"name":"mryan","label":"Scavenger mass","unit":"g","min":0,"max":5,"step":0.1,"input_step":"any","slider_min":0,"slider_max":5,"default":0},
+  {"name":"Vl","label":"Package volume","unit":"L","min":0.000001,"max":null,"step":0.1,"input_step":"any","slider_min":0.1,"slider_max":10,"default":1.2},
+  {"name":"Test_days","label":"Simulation time","unit":"days","min":0.000011574074074074073,"max":15,"step":0.25,"input_step":"any","slider_min":0.25,"slider_max":15,"default":5}
+]

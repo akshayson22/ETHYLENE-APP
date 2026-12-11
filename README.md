@@ -2,6 +2,30 @@
 
 **Live App:** [DigiFruit Ethylene Prediction](https://digifruitconsole.com/researchapplications/ethyleneprediction/)
 
+## Interactive scenario lab
+
+Type values, use the +/− steppers or drag sliders. Auto update waits 350 ms after
+editing, then runs the full one-second model in a background browser worker.
+Superseded work is cancelled; changed-input results are visibly marked and cannot
+be exported. No automatic simulation POSTs, accounts, email or saved history.
+
+Below the curves: end-of-window O₂, CO₂ and C₂H₄; settled-tail estimates where
+supported; minima/maxima, headspace, integrated ethylene concentration (ppm·h),
+peak time and modelled scavenger capacity/exhaustion. A stable tail is not proof
+of thermodynamic equilibrium or food safety. The in-app guide explains units,
+thresholds and interpretation. CSV contains <=1200 displayed samples, including
+key extrema, not every one-second state. Summary copying includes scenario inputs.
+
+The reference Python calculation remains the scientific contract and no-worker
+server fallback. Browser parity tests cover sealed, scavenged, exhausted and
+five-day cases. `static/parameters.json` supplies shared controls/validation.
+
+Development checks: use Python 3.11+ with the hash-locked development dependencies,
+Node 22+, `python -m pytest --cov`, Ruff and pip-audit. For browser tests, run
+`npm ci`, `npx playwright install chromium`, start a local Flask server on 18732,
+then `npm run test:browser`. Set `BROWSER_CHANNEL=msedge` to use installed Edge.
+Node/Playwright are development-only and are not installed in the runtime image.
+
 The active private-VM deployment is isolated and stateless. Update Plots runs
 directly without an email prompt or acknowledgement gate. No email collection,
 database or simulation archive exists. ATB hosting remains retired. See `docs/DEPLOYMENT_AND_ROLLBACK.md` and

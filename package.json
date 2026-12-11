@@ -1,0 +1,6 @@
+{
+  "name": "ethylene-simulation-browser-tests",
+  "private": true,
+  "scripts": {"test:browser": "node tools/browser_acceptance.cjs"},
+  "devDependencies": {"playwright": "1.60.0"}
+}

@@ -7,6 +7,13 @@ PACK_PAGE `vm/ethylene/README.md` owns its paths, port, resource limits, deploym
 timer, Nginx configuration and rollback. Do not copy any Console/Supabase/Brevo
 credentials into this app. No database or email storage is enabled there.
 
+The runtime image must copy `presentation.py` alongside `app.py`/`calculations.py`
+and the complete static directory (worker, shared parameter JSON and own SVG).
+Install the updated PACK Dockerfile before promoting this application revision.
+Automatic browser updates compute locally; only explicit server fallback POSTs
+use the bounded Gunicorn worker. Static URLs carry the release SHA; only matching
+release-versioned assets receive immutable caching. Pages/results remain no-store.
+
 Before release, run compilation, Ruff, all tests and coverage, dependency audit, and desktop/mobile smoke checks. Confirm no email log, credential, generated plot, or cache is tracked. Record the current VM SHA.
 
 The private deployment uses `APP_BASE_PATH=/researchapplications/ethyleneprediction`,

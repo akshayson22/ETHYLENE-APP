@@ -1,24 +1,147 @@
+"use strict";
 document.addEventListener("DOMContentLoaded", () => {
-  const actionButtons = document.querySelectorAll(".btn");
-  actionButtons.forEach((button) => {
-    button.addEventListener("mousedown", () => {
-      button.style.transform = "translateY(1px) scale(0.995)";
-    });
-
-    button.addEventListener("mouseup", () => {
-      button.style.transform = "";
-    });
-
-    button.addEventListener("mouseleave", () => {
-      button.style.transform = "";
-    });
-  });
-
-  const brandHome = document.querySelector(".brand-home");
-  if (brandHome) {
-    brandHome.addEventListener("click", () => {
-      location.reload();
-    });
+  const form=document.querySelector("#parameterForm");
+  const spec=JSON.parse(document.querySelector("#simulatorConfig").textContent);
+  const status=document.querySelector("#simulationStatus"), region=document.querySelector("#resultsRegion");
+  const auto=document.querySelector("#autoUpdate"), csvButton=document.querySelector("#exportCsv"), copyButton=document.querySelector("#copySummary");
+  let worker=null,timer=null,generation=0,result=null,visible={oxygen:true,co2:true},resizeTimer,localUnavailable=false;
+  const fmt=(n,d=2)=>Number.isFinite(n)?n.toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d}):"—";
+  const el=(tag,text,className)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(className)node.className=className;return node;};
+  const setStatus=(text)=>{status.textContent=text;};
+  function invalidate(message="Inputs changed. Updating…") {
+    generation++;clearTimeout(timer);if(worker && region.getAttribute("aria-busy")==="true"){worker.terminate();worker=null;}
+    region.setAttribute("aria-busy","false");region.classList.add("is-stale");result=null;
+    csvButton.disabled=copyButton.disabled=true;setStatus(message);
   }
-
+  function params() {return Object.fromEntries(spec.map(p=>[p.name,Number(form.elements[p.name].value)]));}
+  function syncSlider(field) {
+    const input=form.elements[field.name],slider=form.querySelector(`[data-slider="${field.name}"]`),value=Number(input.value);
+    if(input.value!=="" && Number.isFinite(value)) {
+      slider.min=Math.min(field.slider_min,value);slider.max=Math.max(field.slider_max,value);slider.value=value;
+    }
+  }
+  function queue() {
+    invalidate(auto.checked?"Inputs changed. Updating…":"Inputs changed. Select Update Plots.");
+    if(auto.checked) timer=setTimeout(run,350);
+  }
+  function run() {
+    clearTimeout(timer);
+    if(!form.checkValidity()) {setStatus("Complete the inputs within their supported ranges.");return;}
+    if(!window.Worker || localUnavailable) {setStatus("Using the server fallback…");form.requestSubmit(form.querySelector('[name="update"]'));return;}
+    if(worker && region.getAttribute("aria-busy")==="true"){worker.terminate();worker=null;}
+    const id=++generation;
+    region.setAttribute("aria-busy","true");setStatus("Calculating the one-second model on your device…");
+    function unavailable() {
+      worker?.terminate();worker=null;localUnavailable=true;auto.checked=false;auto.disabled=true;
+      region.setAttribute("aria-busy","false");setStatus("Local calculation is unavailable. Select Update Plots for the server fallback.");
+    }
+    try {if(!worker)worker=new Worker(form.dataset.workerUrl);}catch{unavailable();return;}
+    worker.onmessage=event=>{
+      if(event.data.id!==generation)return;
+      region.setAttribute("aria-busy","false");
+      if(event.data.error){setStatus(event.data.error);return;}
+      result=event.data.result;region.classList.remove("is-stale");render();
+      csvButton.disabled=copyButton.disabled=false;
+      setStatus(`Updated · ${fmt(result.compute_ms,0)} ms model time · ${result.summary.steps.toLocaleString()} one-second steps · on your device`);
+    };
+    worker.onerror=()=>{if(id===generation)unavailable();};
+    worker.postMessage({id,params:params(),spec});
+  }
+  const colours={oxygen:"#005caa",co2:"#729225",ethylene:"#b15d10"};
+  function drawChart(container,keys,title) {
+    container.replaceChildren();
+    const active=keys.filter(k=>visible[k]!==false);
+    const rows=result.rows, width=Math.max(300,container.clientWidth),height=300,left=55,right=18,top=24,bottom=46;
+    const svgNS="http://www.w3.org/2000/svg";
+    const svg=document.createElementNS(svgNS,"svg");svg.setAttribute("viewBox",`0 0 ${width} ${height}`);svg.setAttribute("role","img");svg.setAttribute("aria-label",title);
+    const fields={oxygen:1,co2:2,ethylene:3};
+    const values=active.flatMap(k=>rows.map(r=>r[fields[k]]));
+    const upper=Math.max(0.01,...values)*1.08, power=10**Math.floor(Math.log10(upper));
+    const maxY=Math.ceil(upper/power*2)/2*power,maxX=result.params.Test_days;
+    const timeScale=maxX<1/1440?86400:maxX<1/24?1440:maxX<1?24:1;
+    const timeUnit=timeScale===86400?"seconds":timeScale===1440?"minutes":timeScale===24?"hours":"days";
+    const x=t=>left+Math.min(1,t/maxX)*(width-left-right), y=v=>height-bottom-v/maxY*(height-top-bottom);
+    function shape(tag,attributes,text) {const node=document.createElementNS(svgNS,tag);for(const [k,v]of Object.entries(attributes))node.setAttribute(k,v);if(text!==undefined)node.textContent=text;svg.appendChild(node);return node;}
+    for(let i=0;i<=4;i++) {
+      const value=maxY*i/4,yy=y(value),xx=x(maxX*i/4);
+      shape("line",{x1:left,x2:width-right,y1:yy,y2:yy,stroke:"#e1e8ed"});
+      shape("text",{x:left-8,y:yy+4,"text-anchor":"end",fill:"#526171","font-size":11},fmt(value,value<0.1?3:2));
+      shape("text",{x:xx,y:height-bottom+22,"text-anchor":"middle",fill:"#526171","font-size":11},fmt(maxX*i/4*timeScale,2));
+    }
+    shape("text",{x:left,y:14,fill:"#526171","font-size":11},keys[0]==="ethylene"?"Ethylene · ppm":"Concentration · %");
+    shape("text",{x:(width+left-right)/2,y:height-4,"text-anchor":"middle",fill:"#526171","font-size":11},`Time · ${timeUnit}`);
+    for(const key of active)shape("polyline",{points:rows.map(r=>`${x(r[0]).toFixed(2)},${y(r[fields[key]]).toFixed(2)}`).join(" "),fill:"none",stroke:colours[key],"stroke-width":2.2,"stroke-linejoin":"round"});
+    container.appendChild(svg);
+    const legend=el("div",undefined,"chart-legend");
+    for(const key of keys) {
+      const gas=result.summary.gases.find(g=>g.key===key),button=el("button",gas.label,"legend-toggle");
+      button.type="button";button.setAttribute("aria-pressed",String(visible[key]!==false));button.style.setProperty("--series-colour",colours[key]);
+      button.addEventListener("click",()=>{if(visible[key]!==false && active.length===1){setStatus("Keep at least one line visible in this plot.");return;}visible[key]=visible[key]===false;drawChart(container,keys,title);});legend.appendChild(button);
+    }
+    container.appendChild(legend);
+    const tip=el("div",undefined,"chart-tooltip");tip.hidden=true;container.appendChild(tip);
+    svg.addEventListener("pointermove",event=>{
+      const box=svg.getBoundingClientRect(), fraction=Math.max(0,Math.min(1,((event.clientX-box.left)*width/box.width-left)/(width-left-right)));
+      const t=fraction*maxX;
+      let a=0,b=rows.length-1;while(a<b){const m=Math.floor((a+b)/2);if(rows[m][0]<t)a=m+1;else b=m;}
+      const row=rows[a];tip.textContent=`Day ${fmt(row[0],3)} · `+active.map(k=>`${k==="co2"?"CO₂":k==="oxygen"?"O₂":"C₂H₄"}: ${fmt(row[fields[k]],3)} ${k==="ethylene"?"ppm":"%"}`).join(" · ");tip.hidden=false;
+    });
+    svg.addEventListener("pointerleave",()=>{tip.hidden=true;});
+  }
+  function render() {
+    region.dataset.hasResult="true";
+    drawChart(document.querySelector("#chartOxygen"),["oxygen","co2"],"Simulated oxygen and carbon dioxide");
+    drawChart(document.querySelector("#chartEthylene"),["ethylene"],"Simulated ethylene");
+    const metrics=document.querySelector("#metricsRegion");metrics.replaceChildren();
+    const grid=el("div",undefined,"metric-grid");
+    for(const gas of result.summary.gases) {
+      const card=el("article",undefined,"metric-card");
+      card.append(el("h3",`${gas.label} · end of window`,"metric-label"),el("div",`${fmt(gas.end)} ${gas.unit}`,"metric-value"),el("p",gas.settled?`Equilibrium estimate: ${fmt(gas.end)} ${gas.unit} · stable tail` : "Equilibrium not established in this window","metric-note"),el("p",`Min ${fmt(gas.min)} · Max ${fmt(gas.max)} ${gas.unit}`,"metric-note"));grid.appendChild(card);
+    }
+    metrics.append(el("h2","Numerical results"),grid);
+    const diagnostics=document.querySelector("#diagnosticsRegion");diagnostics.replaceChildren();
+    diagnostics.append(el("h2","Scenario insights"));
+    const list=el("dl",undefined,"diagnostic-grid"),scav=result.summary.scavenger;
+    const items=[["Free headspace",`${fmt(result.summary.headspace_l)} L`],["Ethylene exposure",`${fmt(result.summary.gases[2].auc_hours)} ppm·h`],["Peak ethylene at",`Day ${fmt(result.summary.gases[2].peak_day,3)}`],["Scavenger",!scav.active?"Not included":scav.exhausted_day===null?"Capacity remains in this window":`Capacity exhausted · day ${fmt(scav.exhausted_day,3)}`],["Remaining capacity",scav.active?`${fmt(scav.remaining)} ppm equivalent`:"Not applicable"],["Stability assessment",`Final ${fmt(result.summary.tail_hours)} h; at least 1 h required`]];
+    for(const [name,value]of items){const item=el("div");item.append(el("dt",name),el("dd",value));list.appendChild(item);}diagnostics.appendChild(list);
+    diagnostics.append(el("p","Stable tail means the final-window range is within 1% of the end value or 0.02 percentage points for O₂/CO₂ / 0.005 ppm for ethylene, whichever is larger. This is a numerical settling indicator, not proof of thermodynamic equilibrium or food safety.","metric-note"));
+  }
+  for(const field of spec) {
+    const input=form.elements[field.name],slider=form.querySelector(`[data-slider="${field.name}"]`);
+    input.addEventListener("input",()=>{syncSlider(field);queue();});
+    slider.addEventListener("input",()=>{input.value=slider.value;queue();});
+  }
+  form.querySelectorAll("[data-step]").forEach(button=>button.addEventListener("click",()=>{
+    const field=spec.find(p=>p.name===button.dataset.step),input=form.elements[field.name];
+    const value=(input.value===""?field.default:Number(input.value))+Number(button.dataset.direction)*field.step;
+    input.value=Number(Math.max(field.min,Math.min(field.max??Infinity,value)).toPrecision(12));syncSlider(field);queue();
+  }));
+  form.addEventListener("submit",event=>{
+    if(!window.Worker || localUnavailable)return;
+    event.preventDefault();
+    if(event.submitter?.name==="reset") {
+      invalidate("Inputs cleared. Enter your package settings or load the example.");spec.forEach(p=>{form.elements[p.name].value="";});
+      for(const id of ["chartOxygen","chartEthylene","metricsRegion","diagnosticsRegion"])document.querySelector(`#${id}`).replaceChildren();
+      region.classList.remove("is-stale");delete region.dataset.hasResult;return;
+    }
+    invalidate("Updating…");run();
+  });
+  auto.addEventListener("change",()=>{if(auto.checked)queue();else{clearTimeout(timer);if(worker)invalidate("Auto update paused. Select Update Plots when ready.");}});
+  function example() {invalidate("Loading illustrative example…");spec.forEach(p=>{form.elements[p.name].value=p.default;syncSlider(p);});if(auto.checked)run();}
+  document.querySelector("#loadExample").addEventListener("click",example);
+  csvButton.addEventListener("click",()=>{
+    if(!result)return;
+    const text="time_days,oxygen_percent,co2_percent,ethylene_ppm\n"+result.rows.map(row=>row.join(",")).join("\n");
+    const url=URL.createObjectURL(new Blob([text],{type:"text/csv;charset=utf-8"}));const a=el("a");a.href=url;a.download="ethylene-sampled-results.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    setStatus(`Downloaded ${result.rows.length} sampled plot rows, not the full one-second series.`);
+  });
+  copyButton.addEventListener("click",async()=>{if(!result)return;try{const inputs=spec.map(p=>`${p.label}: ${result.params[p.name]} ${p.unit}`);await navigator.clipboard.writeText(["One-second published simulation",...inputs,...result.summary.gases.map(g=>`${g.label}: ${fmt(g.end)} ${g.unit} (end of window; ${g.settled?"stable tail":"not settled"})`)].join("\n"));setStatus("Summary copied to clipboard.");}catch{setStatus("Clipboard unavailable. Use Download CSV instead.");}});
+  const resize=()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(result)render();},100);};
+  const observer=window.ResizeObserver?new ResizeObserver(resize):null;
+  if(observer)observer.observe(region);else window.addEventListener("resize",resize);
+  window.addEventListener("pagehide",()=>{worker?.terminate();worker=null;clearTimeout(timer);clearTimeout(resizeTimer);observer?.disconnect();region.setAttribute("aria-busy","false");});
+  window.addEventListener("pageshow",event=>{if(event.persisted){observer?.observe(region);if(auto.checked && !result)queue();}});
+  if(window.Worker) {
+    if(spec.every(p=>form.elements[p.name].value==="")) example();else queue();
+  } else {auto.checked=false;auto.disabled=true;setStatus("Local workers are unavailable. Update Plots uses the server fallback.");}
 });

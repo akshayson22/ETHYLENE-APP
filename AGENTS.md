@@ -2,6 +2,15 @@
 
 - Preserve the published ethylene, oxygen, carbon-dioxide, perforation, respiration, scavenger, and time-step equations unless explicitly requested.
 - Keep request work bounded and avoid external services, polling, or retained simulation data.
+- Automatic updates run in `static/js/simulation-worker.js`, not repeated server
+  requests. Keep its one-second equations and scavenger branch numerically aligned
+  with `calculations.py`; cross-language parity tests are mandatory for changes.
+  `static/parameters.json` is the shared control/validation contract. Never loosen
+  the 15-day budget or invent equilibrium: label end values separately from the
+  documented settled-tail indicator. Keep chart/export samples <=1200, retain
+  extrema, cancel stale work, and disable exports for changed inputs.
+- Use only the app-owned SVG mark and private presentation. Do not introduce
+  institutional names/logos, external trackers/fonts, backend polling or storage.
 - Update Plots must run directly: no email prompt, acknowledgement requirement,
   email validation or privacy-database writer. Keep regression tests for direct
   POSTs and absent gate markup. Do not remove scientific validation or rate limits.

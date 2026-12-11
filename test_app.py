@@ -56,6 +56,18 @@ def test_private_vm_base_path_in_isolated_process():
     subprocess.run([sys.executable, "-c", code], env={**os.environ, "APP_BASE_PATH": "/researchapplications/ethyleneprediction", "PRIVACY_STORAGE_MODE": "disabled"}, check=True, timeout=30)
 
 
+def test_release_assets_are_cached_but_results_are_not(monkeypatch):
+    monkeypatch.setenv("APP_RELEASE_SHA", "asset-test-release")
+    client = webapp.app.test_client()
+    asset = client.get(f"{webapp.APP_BASE_PATH}/static/js/simulation-worker.js?v=asset-test-release")
+    assert asset.status_code == 200 and "immutable" in asset.headers["Cache-Control"]
+    stale = client.get(f"{webapp.APP_BASE_PATH}/static/js/simulation-worker.js?v=old")
+    assert "immutable" not in stale.headers["Cache-Control"]
+    page = client.get("/")
+    assert page.headers["Cache-Control"] == "no-store"
+    assert b"ATB" not in page.data and b"simulator-mark.svg" in page.data
+
+
 def test_direct_simulation_requires_no_email_and_never_opens_database(tmp_path, monkeypatch):
     import sqlite3
     database = tmp_path / "privacy.sqlite3"

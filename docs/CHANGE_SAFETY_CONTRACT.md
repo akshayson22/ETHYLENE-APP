@@ -8,6 +8,16 @@ access and do not reintroduce email collection or storage.
 
 Every change must identify scientific, API, privacy, performance, and deployment impact. Run compilation, Ruff, all tests with branch coverage at or above 77%, deterministic scientific and route contracts, dependency audit, and desktop/mobile smoke checks. Do not add external services, polling, or persistent simulation results.
 
+Automatic local computation is an exact recurrence port, not a larger/adaptive
+time step. `test_presentation.py` compares sampled values, extrema, integrals,
+scavenger exhaustion and settled-tail classification against Python. Run the
+browser acceptance suite for debounce, stale-result/export protection, sliders,
+steppers, reset, no automatic POSTs and worker-unavailable server fallback.
+Input safety rejects non-finite quantities, physically invalid negative mass/
+perforation/scavenger values, fractional perforation counts and insufficient
+headspace before calculation. Published model coefficients/recurrences remain
+unchanged. Numeric settling heuristics are presentation metadata, not calibration.
+
 Release one reviewed `main` SHA using PACK's isolated ethylene deployment; record
 the previous container image and verify local/public health report the exact SHA.
 On failure, restore that image. Keep `PRIVACY_STORAGE_MODE=disabled`: no email
