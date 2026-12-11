@@ -40,6 +40,15 @@ def test_health_route_and_security_headers(monkeypatch):
     assert response.get_json() == {"status": "ok", "release_sha": "ethylene-test-release"}
     assert response.headers["X-Content-Type-Options"] == "nosniff"
     assert response.headers["X-Frame-Options"] == "SAMEORIGIN"
+    assert response.headers["Cache-Control"] == "no-store"
+
+
+def test_private_vm_base_path_in_isolated_process():
+    import os
+    import subprocess
+    import sys
+    code = "import app; c=app.app.test_client(); p=c.get('/').data.decode(); assert '/researchapplications/ethyleneprediction/static/css/style.css' in p; assert c.get('/researchapplications/ethyleneprediction/static/css/style.css').status_code==200"
+    subprocess.run([sys.executable, "-c", code], env={**os.environ, "APP_BASE_PATH": "/researchapplications/ethyleneprediction", "PRIVACY_STORAGE_MODE": "disabled"}, check=True, timeout=30)
 
 
 def test_valid_request_records_bounded_privacy_decision(tmp_path, monkeypatch):

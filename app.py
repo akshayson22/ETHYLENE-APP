@@ -15,9 +15,13 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from calculations import run_simulation
 
+APP_BASE_PATH = os.environ.get("APP_BASE_PATH", "/ethyleneprediction").rstrip("/")
+if APP_BASE_PATH not in {"", "/ethyleneprediction", "/researchapplications/ethyleneprediction"}:
+    raise ValueError("Unsupported application base path")
+
 app = Flask(
     __name__,
-    static_url_path="/ethyleneprediction/static"
+    static_url_path=f"{APP_BASE_PATH}/static"
 )
 app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
 
@@ -95,6 +99,8 @@ def enforce_rate_limit():
 
 @app.after_request
 def apply_security_headers(response):
+    if request.endpoint != "static":
+        response.headers.setdefault("Cache-Control", "no-store")
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
