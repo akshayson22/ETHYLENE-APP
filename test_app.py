@@ -78,6 +78,14 @@ def test_static_mark_is_local_small_and_loadable():
     assert b"<animate" not in response.data and b"<image" not in response.data
 
 
+def test_footer_describes_scenario_exploration():
+    page = webapp.app.test_client().get("/").data
+    footer = page.split(b'<footer class="site-footer">', 1)[1].split(b"</footer>", 1)[0]
+    assert b"Explore packaging scenarios" in footer
+    assert b"Compare temperature profiles, package settings and gas changes over time." in footer
+    assert b"validated" not in footer and b"food-safety decision" not in footer
+
+
 def test_direct_simulation_requires_no_email_and_never_opens_database(tmp_path, monkeypatch):
     import sqlite3
     database = tmp_path / "privacy.sqlite3"

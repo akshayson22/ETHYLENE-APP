@@ -151,6 +151,9 @@ python app.py
 This project is intended for educational and research purposes. Please cite the original publication if you use the model in your work.
 # Supply-chain scenarios
 
+The footer introduces scenario exploration: “Explore packaging scenarios” and
+“Compare temperature profiles, package settings and gas changes over time.”
+
 Point navigation displays a 1-based point number/total, decimal day and elapsed
 `days hh:mm:ss` from zero. Previous/Next stop at the ends. Selecting a point
 never edits the profile, invalidates exports or sends a worker/server request.
