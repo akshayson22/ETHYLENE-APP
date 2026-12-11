@@ -148,6 +148,7 @@ def index():
             fields["mryan"] = request.form.get("mryan", "").strip()
             fields["Vl"] = request.form.get("Vl", "").strip()
             fields["Test_days"] = request.form.get("Test_days", "").strip()
+            fields["TemperatureProfile"] = request.form.get("TemperatureProfile", "").strip()
 
             # Convert to floats (validation will happen in run_simulation too)
             params = parse_parameters(fields)

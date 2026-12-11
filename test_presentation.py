@@ -21,6 +21,8 @@ BASE = {field["name"]: field["default"] for field in PARAMETERS}
     {"Test_days": 5, "mryan": 0},
     {"Test_days": 0.25, "Perforationdiamicron": 0, "NumberofPerfo": 0, "mryan": 1},
     {"Test_days": 0.5, "StorageTemperature": 30, "Wp": 2, "Vl": 3, "mryan": 0.01},
+    {"Test_days": 0.25, "TemperatureProfile": [{"day": 0, "temperature": 8}, {"day": 0.1, "temperature": 20}, {"day": 0.25, "temperature": 4}], "mryan": 0.0001},
+    {"Test_days": 0.1, "StorageTemperature": 8, "TemperatureProfile": [{"day": 0, "temperature": 8}, {"day": 0.1, "temperature": 8}], "mryan": 1},
 ])
 def test_worker_matches_python_reference(overrides):
     params = {**BASE, **overrides}
@@ -41,6 +43,7 @@ def test_worker_matches_python_reference(overrides):
         assert actual_gas["settled"] == expected_gas["settled"]
     for key in ("capacity", "remaining", "exhausted_day"):
         assert actual["summary"]["scavenger"][key] == pytest.approx(expected_summary["scavenger"][key], rel=1e-8, abs=1e-8) if expected_summary["scavenger"][key] is not None else actual["summary"]["scavenger"][key] is None
+    assert actual["summary"]["end_rates"] == pytest.approx(expected["end_rates"], rel=1e-8)
 
 
 @pytest.mark.parametrize("field,value", [("Wp", float("nan")), ("Vl", float("inf")), ("Vl", 1e308), ("Test_days", 16), ("NumberofPerfo", 1.5)])
@@ -51,7 +54,42 @@ def test_invalid_values_rejected_before_computation(field, value):
 
 def test_headspace_validation_and_short_window_not_equilibrium():
     with pytest.raises(ValueError, match="Headspace"):
-        parse_parameters({**BASE, "Vl": 1})
+        parse_parameters({**BASE, "Vl": BASE["Wp"]})
     params = {**BASE, "Test_days": 0.001}
     result = summarize(run_simulation(params), params)
     assert not any(gas["settled"] for gas in result["gases"])
+
+
+def test_constant_temperature_profile_preserves_reference():
+    params = {**BASE, "Test_days": 0.01, "mryan": 0.5}
+    flat = run_simulation(params)
+    profiled = run_simulation({**params, "TemperatureProfile": [{"day": 0, "temperature": params["StorageTemperature"]}, {"day": 0.01, "temperature": params["StorageTemperature"]}]})
+    for key in ("Oxy_pct", "CO2_pct", "FinalEthy_ppm"):
+        np.testing.assert_allclose(flat[key], profiled[key], rtol=1e-12, atol=1e-12)
+
+
+@pytest.mark.parametrize("profile", [[], [{"day": 0, "temperature": 8}], [{"day": 0, "temperature": 8}, {"day": 1, "temperature": 31}], [{"day": 0.1, "temperature": 8}, {"day": 1, "temperature": 8}], [{"day": 0, "temperature": 8}, {"day": 0, "temperature": 4}], [{"day": 0, "temperature": 8}, {"day": 1, "temperature": float("nan")}], [None, None]])
+def test_profile_validation(profile):
+    with pytest.raises(ValueError):
+        parse_parameters({**BASE, "Test_days": 1, "TemperatureProfile": profile})
+
+
+def test_profile_json_and_density_validation():
+    valid = [{"day": 0, "temperature": 8}, {"day": 1, "temperature": 8}]
+    assert parse_parameters({**BASE, "Test_days": 1, "TemperatureProfile": json.dumps(valid)})["TemperatureProfile"] == valid
+    for density in (0, 11, 1.5):
+        with pytest.raises(ValueError):
+            parse_parameters({**BASE, "TemperaturePointsPerDay": density})
+    for raw in ("invalid", "[" * 20001):
+        with pytest.raises(ValueError):
+            parse_parameters({**BASE, "TemperatureProfile": raw})
+    with pytest.raises(ValueError):
+        parse_parameters({**BASE, "TemperatureProfile": [{"day": day / 151, "temperature": 8} for day in range(152)]})
+
+
+def test_model_rate_units_and_temperature_response():
+    from calculations import production_rates
+    cold, warm = production_rates(8), production_rates(20)
+    assert cold["respiration_co2_ml_kg_h"] == pytest.approx(cold["oxygen_consumption_ml_kg_h"] * 0.85)
+    assert warm["respiration_co2_ml_kg_h"] > cold["respiration_co2_ml_kg_h"] > 0
+    assert warm["ethylene_production_ul_kg_h"] > cold["ethylene_production_ul_kg_h"] > 0

@@ -149,3 +149,20 @@ python app.py
 ## 📄 License
 
 This project is intended for educational and research purposes. Please cite the original publication if you use the model in your work.
+# Supply-chain scenarios
+
+Defaults: fruit mass 0.5 kg, temperature 8 °C, perforation diameter 100 µm,
+20 perforations, scavenger 0 g, package volume 1 L, duration 5 days; auto update on.
+Choose constant storage or variable supply-chain temperature. The local editor
+offers 1–10 intervals/day plus the final endpoint (maximum 151 handles over 15
+days), mouse dragging, keyboard controls and a selected-point slider. Temperature
+is interpolated linearly at each one-second model step, within 0–30 °C. Changing
+duration/density resamples the current profile; extension holds its last value.
+Constant mode and flatten restore the scalar temperature. Nothing is retained.
+
+Rate dropdowns compare fruit CO₂ respiration and ethylene production at 20.9%
+reference oxygen, independently of the scenario; actual end-of-package rates use
+the simulated oxygen and final temperature. CO₂ rate uses RQ=0.85. Units are mL
+CO₂ kg⁻¹ h⁻¹ and µL C₂H₄ kg⁻¹ h⁻¹, not package concentration. Variable-temperature
+use extends the constant-condition model and requires experimental validation.
+CSV includes interpolated temperature alongside the bounded gas samples.

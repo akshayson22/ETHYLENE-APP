@@ -1,6 +1,11 @@
 # Repository engineering rules
 
 - Preserve the published ethylene, oxygen, carbon-dioxide, perforation, respiration, scavenger, and time-step equations unless explicitly requested.
+- Variable temperature is an explicitly requested scenario extension: keep Python
+  and worker linear interpolation/coefficient evaluation aligned per second,
+  <=151 points, 0–30 °C, 1–10 intervals/day, no persisted inputs. Constant profiles
+  must reproduce scalar results. Reference-air rate comparisons must be labelled
+  separately from actual simulated package rates. Test pointer and keyboard edits.
 - Keep request work bounded and avoid external services, polling, or retained simulation data.
 - Automatic updates run in `static/js/simulation-worker.js`, not repeated server
   requests. Keep its one-second equations and scavenger branch numerically aligned

@@ -1201,3 +1201,14 @@ svg {
 #resultsRegion[data-has-result="true"].is-stale::before { content: "Previous result · current inputs not calculated"; display: block; color: #854d0e; font-weight: 600; margin-bottom: 12px; }
 #resultsRegion { transition: opacity .12s ease; }
 @media (prefers-reduced-motion: reduce) { #resultsRegion { transition: none; } }
+:root { --profile-blue: #005caa; }
+.temperature-editor { padding: clamp(16px, 3vw, 26px); }
+.temperature-svg { width: 100%; display: block; min-height: 180px; }
+.temperature-svg circle { cursor: ns-resize; touch-action: none; }
+.temperature-svg circle:focus { outline: none; stroke: #94b52f; stroke-width: 4px; }
+.temperature-point-controls { display: grid; grid-template-columns: auto minmax(100px, 140px) minmax(100px, 1fr) auto; align-items: center; gap: 12px; }
+.temperature-point-controls output { font-variant-numeric: tabular-nums; min-width: 140px; }
+.rate-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
+.rate-grid select, .parameter-field > select, .temperature-point-controls select { width: 100%; padding: 10px; min-height: 44px; border: 1px solid #c8d6e0; border-radius: 8px; background: white; color: #173044; }
+.rate-grid .metric-value { font-size: clamp(18px, 2vw, 26px); margin-top: 12px; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .rate-grid { grid-template-columns: 1fr; } .temperature-point-controls { grid-template-columns: 1fr 1fr; } .temperature-point-controls input { grid-column: 1 / -1; width: 100%; } .temperature-editor .panel-heading { flex-wrap: wrap; } }

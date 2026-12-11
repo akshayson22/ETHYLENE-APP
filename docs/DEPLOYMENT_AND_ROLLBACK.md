@@ -1,5 +1,10 @@
 # Deployment and rollback
 
+Temperature profiles require `static/js/temperature-profile.js` alongside the
+worker and script; all static files are already copied by the isolated image.
+Validate scalar/variable parity, 151-point bounds, pointer/keyboard/touch editor,
+independent rate selectors, duration resampling and fallback profile validation.
+
 `main` is the only release branch. GitHub Actions are intentionally not used.
 The active deployment is on DigiFruit's private VM at
 `https://digifruitconsole.com/researchapplications/ethyleneprediction/`.

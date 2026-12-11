@@ -1,6 +1,51 @@
 import math
 import numpy as np
 
+def validate_temperature_profile(params):
+    """Validate the bounded, piecewise-linear supply-chain profile."""
+    profile = params.get("TemperatureProfile")
+    points = params.get("TemperaturePointsPerDay", 1)
+    if not isinstance(points, (int, float)) or not math.isfinite(points) or int(points) != points or not 1 <= points <= 10:
+        raise ValueError("Temperature points per day must be an integer from 1 to 10.")
+    if profile is None:
+        return None
+    duration = float(params["Test_days"])
+    if not isinstance(profile, list) or not 2 <= len(profile) <= 151:
+        raise ValueError("Temperature profile must contain 2 to 151 points.")
+    previous = -1.0
+    for point in profile:
+        if not isinstance(point, dict):
+            raise ValueError("Invalid temperature profile point.")
+        day, temperature = point.get("day"), point.get("temperature")
+        if not isinstance(day, (int, float)) or not isinstance(temperature, (int, float)) or not math.isfinite(day) or not math.isfinite(temperature) or not previous < day <= duration or not 0 <= temperature <= 30:
+            raise ValueError("Profile days must increase within the duration; temperatures must be 0 to 30 °C.")
+        previous = day
+    if profile[0]["day"] != 0 or abs(profile[-1]["day"] - duration) > 1e-10:
+        raise ValueError("Temperature profile must cover day zero through the selected duration.")
+    return profile
+
+
+def production_rates(temperature, oxygen=0.209):
+    """Instantaneous model rates at the specified oxygen fraction, per kg per hour."""
+    kelvin = temperature + 273.15
+    oxygen_rate = 5.96e8 * math.exp(-36275 / (8.314472 * kelvin)) * oxygen ** 0.75
+    return {"temperature_c": temperature, "oxygen_fraction": oxygen,
+            "oxygen_consumption_ml_kg_h": oxygen_rate,
+            "respiration_co2_ml_kg_h": oxygen_rate * 0.85,
+            "ethylene_production_ul_kg_h": 1.19e12 * math.exp(-63836 / (8.314472 * kelvin)) * oxygen ** 0.93}
+
+
+def temperature_coefficients(temperature, diameter, perforations):
+    kelvin = temperature + 273.15
+    ko = 5.96e8 * math.exp(-36275 / (8.314472 * kelvin))
+    ke = 1.19e12 * math.exp(-63836 / (8.314472 * kelvin))
+    decay = math.exp(-0.695197 * math.exp(-(22871.97195 / 8.314472) * (1 / kelvin - 1 / 294.81)) / 3600)
+    if diameter <= 0:
+        return ko, ke, 0.0, 0.0, 0.0, decay
+    te = perforations * ((0.04 * 7.2) + ((2.4382e-6 * kelvin ** 1.81) / (7.2 ** 0.05 * 0.003 ** 0.25 * diameter ** 0.8))) * (0.78539816339 * diameter ** 2) * 3600
+    to = perforations * ((kelvin ** 1.724 * 1.00909e-5) / diameter) * (0.78539816339 * diameter ** 2) * 3600
+    return ko, ke, to, 3 * to, te, decay
+
 def run_simulation(params):
     """
     Runs the exact same model logic as your Tkinter version.
@@ -14,6 +59,14 @@ def run_simulation(params):
     mryan = float(params["mryan"])  # g
     Vl = float(params["Vl"])  # L
     Test_days = float(params["Test_days"])  # days
+    profile = validate_temperature_profile(params)
+    temperatures = None
+    if profile is not None:
+        # The reference time grid starts one second after zero. Coefficients for
+        # each integration step use its start time, starting at day zero.
+        temperatures = np.interp(np.arange(int((Test_days * 24) / (1 / 3600))) / 86400,
+                                 [point["day"] for point in profile],
+                                 [point["temperature"] for point in profile])
 
     # Error checks (identical to original)
     V_headspace_check = Vl * 1000 - (Wp / 0.001)  # mL
@@ -131,9 +184,19 @@ def run_simulation(params):
     ac2h4_local = ac2h4
     ko2_local = ko2
     kc2h4_local = kc2h4
+    previous_temperature = StorageTemperature
+    if profile is not None:
+        previous_temperature = None
+    scavenger_decay = None if temperatures is None else np.empty(NS)
 
     # Core loop (same recurrence relations)
     for i in range(NS):
+        if temperatures is not None:
+            temperature = float(temperatures[i])
+            if temperature != previous_temperature:
+                ko2_local, kc2h4_local, TEO, TEC, TEE, decay = temperature_coefficients(temperature, Perfodiameter, NumberofPerfo)
+                previous_temperature = temperature
+            scavenger_decay[i] = decay
         # O2
         Ro2[i] = -(ko2_local * (yo2[i] ** ao2_local) * Wp * t_local / V_local)
         if Perfodiameter <= 0:
@@ -180,7 +243,8 @@ def run_simulation(params):
     # Ethylene removal with scavenger (same recursion)
     resultethy = np.zeros(len(Ethy), dtype=float)
     for i in range(1, len(Ethy)):
-        resultethy[i] = (Ethy[i] - (Ethy[i - 1] - resultethy[i - 1])) * math.exp(-Kryan * t_local)
+        decay = math.exp(-Kryan * t_local) if scavenger_decay is None else scavenger_decay[i - 1]
+        resultethy[i] = (Ethy[i] - (Ethy[i - 1] - resultethy[i - 1])) * decay
 
     ethyleneremovedwithtime = Ethy - resultethy
 
@@ -203,8 +267,8 @@ def run_simulation(params):
             secondpart = firstpart[-1] + secondpart2
             FinalEthy = np.concatenate((firstpart, secondpart))
             RemainedScavengerCapacity = 0.0
-            TimeAtWhichScavengerFinishedItsCapacity = (TimesInDays[len(firstpart1)] 
-                                                       if len(TimesInDays) > len(firstpart1) 
+            TimeAtWhichScavengerFinishedItsCapacity = (TimesInDays[len(firstpart1)]
+                                                       if len(TimesInDays) > len(firstpart1)
                                                        else None)
 
     FinalEthy[FinalEthy < 0.0] = 0.0
@@ -222,4 +286,5 @@ def run_simulation(params):
         "scavenger_done_day": TimeAtWhichScavengerFinishedItsCapacity,
         "rem_scavenger_capacity_ppm": RemainedScavengerCapacity,
         "qryanmax_ppm": qryanmax,
+        "end_rates": production_rates(profile[-1]["temperature"] if profile else StorageTemperature, float(Oxy[-1])),
     }

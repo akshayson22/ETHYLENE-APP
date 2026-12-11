@@ -1,5 +1,13 @@
 # Change-safety contract
 
+December 2026 temperature-profile extension is owner-authorized: evaluate the
+same temperature-dependent coefficients each second using bounded linear
+interpolation, including scavenger decay. Preserve scalar-profile equivalence
+and cross-language parity. This extension is not independent model validation.
+CO₂ respiration uses the existing RQ=0.85; comparison temperatures use stated air
+oxygen while actual end rates use the simulated oxygen. No ingestion, database,
+email, shared service, or personal-information collection is introduced.
+
 Protected behavior includes every published scientific equation and bound, the
 one-second simulation time step, scientific form fields, plot meaning, public
 routes and responsive layout. The owner explicitly requested complete removal
