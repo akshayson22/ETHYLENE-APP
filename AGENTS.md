@@ -7,6 +7,9 @@
   must reproduce scalar results. Reference-air rate comparisons must be labelled
   separately from actual simulated package rates. Test pointer and keyboard edits.
 - Keep request work bounded and avoid external services, polling, or retained simulation data.
+- Temperature-point selection is local UI state only: show 1-based point/total,
+  day and elapsed days/hh:mm:ss. Previous/Next must respect endpoint bounds,
+  preserve readings and cause no recalculation or export invalidation.
 - Automatic updates run in `static/js/simulation-worker.js`, not repeated server
   requests. Keep its one-second equations and scavenger branch numerically aligned
   with `calculations.py`; cross-language parity tests are mandatory for changes.

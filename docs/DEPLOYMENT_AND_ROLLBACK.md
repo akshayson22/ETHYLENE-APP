@@ -1,5 +1,10 @@
 # Deployment and rollback
 
+Point-navigation acceptance covers numbering, elapsed time, fractional final
+days, endpoint disabling, selection clamping and zero worker requests on purely
+selecting a point. Only editor JS/CSS, guide, tests and docs change; no scientific
+equations, APIs, schema, runtime dependencies or shared services are changed.
+
 The static-brand/balanced-input release uses `static/img/simulator-mark.svg` for
 both header and favicon. Animated template, pause UI, generated PNG derivatives
 and animation CSS are removed. Verify mark loading, optional sliders, 44 px

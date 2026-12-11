@@ -151,6 +151,13 @@ python app.py
 This project is intended for educational and research purposes. Please cite the original publication if you use the model in your work.
 # Supply-chain scenarios
 
+Point navigation displays a 1-based point number/total, decimal day and elapsed
+`days hh:mm:ss` from zero. Previous/Next stop at the ends. Selecting a point
+never edits the profile, invalidates exports or sends a worker/server request.
+Times are rounded to the nearest second for display only, including fractional
+final days. Selection is clamped after duration/density changes. The guide and
+accessible point labels use the same information as the visible summary.
+
 Variable temperature is the default (initially flat at 8 °C). The balanced input
 panel uses a two-column grid with spaced labels, 44 px controls, short selectors
 and optional Show sliders. Narrow screens use readable rows and normal page

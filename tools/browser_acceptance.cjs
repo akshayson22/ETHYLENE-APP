@@ -7,6 +7,7 @@ const {chromium}=require('playwright');
   try {
     for(const width of [320,390,768,1440]) {
       const context=await browser.newContext({viewport:{width,height:900},permissions:['clipboard-read','clipboard-write']});
+      await context.addInitScript(()=>{const send=Worker.prototype.postMessage;window.__simulationPosts=0;Worker.prototype.postMessage=function(...args){window.__simulationPosts++;return send.apply(this,args);};});
       const page=await context.newPage();let posts=0;
       page.on('pageerror',error=>errors.push(error.message));
       page.on('request',request=>{if(request.method()==='POST')posts++;});
@@ -35,6 +36,19 @@ const {chromium}=require('playwright');
       await page.locator('#profileDensity').selectOption('10');
       await page.waitForFunction(()=>document.querySelector('#simulationStatus').textContent.startsWith('Updated'));
       if(await page.locator('#temperatureChart [role="slider"]').count()!==51)throw Error('Dense profile failed');
+      const profileBefore=await page.locator('#temperatureProfileValue').inputValue(),runsBefore=await page.evaluate(()=>window.__simulationPosts);
+      await page.locator('#temperaturePoint').selectOption('11');
+      if(!(await page.locator('#temperaturePointSummary').innerText()).includes('Point 12 of 51 · Day 1.10 · 1 d 02:24:00 from start'))throw Error('Point number/day/elapsed time incorrect');
+      await page.locator('#nextTemperaturePoint').click();
+      if(await page.locator('#temperaturePoint').inputValue()!=='12')throw Error('Next point failed');
+      await page.locator('#previousTemperaturePoint').click();
+      if(await page.locator('#temperaturePoint').inputValue()!=='11')throw Error('Previous point failed');
+      await page.locator('#temperaturePoint').selectOption('0');if(!await page.locator('#previousTemperaturePoint').isDisabled())throw Error('First-point boundary failed');
+      await page.locator('#temperaturePoint').selectOption('50');if(!await page.locator('#nextTemperaturePoint').isDisabled())throw Error('Last-point boundary failed');
+      if(await page.locator('#temperatureProfileValue').inputValue()!==profileBefore || await page.evaluate(()=>window.__simulationPosts)!==runsBefore || await page.locator('#exportCsv').isDisabled())throw Error('Point navigation changed/recomputed the scenario');
+      await page.locator('[name="Test_days"]').fill('1.15');await page.waitForFunction(()=>document.querySelector('#simulationStatus').textContent.startsWith('Updated'));
+      if(!(await page.locator('#temperaturePointSummary').innerText()).includes('Point 13 of 13 · Day 1.15 · 1 d 03:36:00 from start')||!await page.locator('#nextTemperaturePoint').isDisabled())throw Error('Partial final day or selection clamp failed');
+      await page.locator('[name="Test_days"]').fill('5');await page.waitForFunction(()=>document.querySelector('#simulationStatus').textContent.startsWith('Updated'));
       await page.locator('#rate-temperature-respiration').selectOption('20');
       if(!await page.locator('#productionRates').innerText())throw Error('Rate comparisons missing');
       await page.locator('#profileMode').selectOption('constant');

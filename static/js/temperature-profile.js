@@ -9,6 +9,12 @@ window.createTemperatureEditor = function(form, changed) {
   const duration=()=>Math.max(1/86400,Math.min(15,Number(form.elements.Test_days.value)||5));
   const base=()=>Number(form.elements.StorageTemperature.value)||0;
   const bounded=t=>Math.max(0,Math.min(30,t));
+  const dayLabel=day=>day.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:6,useGrouping:false});
+  function elapsed(day) {
+    const seconds=Math.round(day*86400),days=Math.floor(seconds/86400),hours=Math.floor(seconds%86400/3600),minutes=Math.floor(seconds%3600/60);
+    return `${days} d ${[hours,minutes,seconds%60].map(value=>String(value).padStart(2,'0')).join(':')}`;
+  }
+  const pointLabel=i=>`Point ${i+1} of ${points.length} · Day ${dayLabel(points[i].day)} · ${elapsed(points[i].day)} from start`;
   function at(day, source=points) {
     if(!source.length)return bounded(base());
     for(let i=1;i<source.length;i++)if(day<=source[i].day) {
@@ -25,10 +31,13 @@ window.createTemperatureEditor = function(form, changed) {
   function shape(tag,attrs,text) {const node=document.createElementNS(ns,tag);for(const [k,v]of Object.entries(attrs))node.setAttribute(k,v);if(text!==undefined)node.textContent=text;svg.append(node);return node;}
   function update() {
     line.setAttribute('points',points.map(p=>`${50+p.day/duration()*chartWidth},${210-p.temperature*6}`).join(' '));
-    handles.forEach((h,i)=>{h.setAttribute('cy',210-points[i].temperature*6);h.setAttribute('aria-valuenow',points[i].temperature.toFixed(1));h.setAttribute('aria-valuetext',`Day ${points[i].day.toFixed(2)}, ${points[i].temperature.toFixed(1)} degrees Celsius`);h.setAttribute('r',i===selected?7:5);});
+    handles.forEach((h,i)=>{h.setAttribute('cy',210-points[i].temperature*6);h.setAttribute('aria-valuenow',points[i].temperature.toFixed(1));h.setAttribute('aria-valuetext',`${pointLabel(i)}, ${points[i].temperature.toFixed(1)} degrees Celsius`);h.setAttribute('r',i===selected?7:5);});
     const temp=controls.querySelector('input');if(temp)temp.value=points[selected].temperature;
-    const output=controls.querySelector('output');if(output)output.textContent=`Day ${points[selected].day.toFixed(2)} · ${points[selected].temperature.toFixed(1)} °C`;
+    const output=controls.querySelector('#temperaturePointSummary');if(output)output.textContent=`${pointLabel(selected)} · ${points[selected].temperature.toFixed(1)} °C`;
+    const temperature=controls.querySelector('#selectedPointTemperature');if(temperature)temperature.textContent=`${points[selected].temperature.toFixed(1)} °C`;
     const select=controls.querySelector('select');if(select)select.value=String(selected);
+    const previous=controls.querySelector('#previousTemperaturePoint'),next=controls.querySelector('#nextTemperaturePoint');
+    if(previous)previous.disabled=selected===0;if(next)next.disabled=selected===points.length-1;
     save();
   }
   function edit(value, notify=true) {points[selected].temperature=bounded(Math.round(value*10)/10);update();if(notify)changed();}
@@ -44,7 +53,7 @@ window.createTemperatureEditor = function(form, changed) {
     shape('text',{x:50+chartWidth/2,y:257,'text-anchor':'middle',fill:'#526171','font-size':12},'Time · days');
     line=shape('polyline',{fill:'none',stroke:'#729225','stroke-width':3});
     if(variable)points.forEach((p,i)=>{
-      const h=shape('circle',{cx:50+p.day/duration()*chartWidth,cy:210-p.temperature*6,r:5,fill:'#005caa',stroke:'white','stroke-width':2,tabindex:0,role:'slider','aria-label':`Temperature at day ${p.day.toFixed(2)}`,'aria-valuemin':0,'aria-valuemax':30,'aria-orientation':'vertical'});handles.push(h);
+      const h=shape('circle',{cx:50+p.day/duration()*chartWidth,cy:210-p.temperature*6,r:5,fill:'#005caa',stroke:'white','stroke-width':2,tabindex:0,role:'slider','aria-label':`Temperature for ${pointLabel(i)}`,'aria-valuemin':0,'aria-valuemax':30,'aria-orientation':'vertical'});handles.push(h);
       h.addEventListener('pointerdown',e=>{selected=i;dragging=i;h.setPointerCapture(e.pointerId);update();e.preventDefault();});
       h.addEventListener('pointermove',e=>{if(dragging!==i)return;const matrix=svg.getScreenCTM();if(!matrix)return;const local=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());edit((210-local.y)/6);});
       const stop=()=>{dragging=null;};h.addEventListener('pointerup',stop);h.addEventListener('pointercancel',stop);h.addEventListener('lostpointercapture',stop);
@@ -52,10 +61,19 @@ window.createTemperatureEditor = function(form, changed) {
       h.addEventListener('keydown',e=>{if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();selected=i;edit(e.key==='Home'?0:e.key==='End'?30:p.temperature+(['ArrowUp','ArrowRight'].includes(e.key)?.5:-.5));});
     });
     if(variable) {
+      const picker=document.createElement('div');picker.className='temperature-point-picker';
       const label=document.createElement('label');label.textContent='Edit temperature point';const select=document.createElement('select');select.id='temperaturePoint';label.htmlFor=select.id;
-      points.forEach((p,i)=>{const option=document.createElement('option');option.value=i;option.textContent=`Day ${p.day.toFixed(2)}`;select.append(option);});select.addEventListener('change',()=>{selected=Number(select.value);update();});
-      const slider=document.createElement('input');slider.type='range';slider.min=0;slider.max=30;slider.step=.1;slider.setAttribute('aria-label','Selected point temperature');slider.addEventListener('input',()=>edit(Number(slider.value)));
-      const output=document.createElement('output');controls.append(label,select,slider,output);
+      points.forEach((p,i)=>{const option=document.createElement('option');option.value=i;option.textContent=pointLabel(i);select.append(option);});select.addEventListener('change',()=>{selected=Number(select.value);update();});
+      const navigation=document.createElement('div');navigation.className='temperature-point-navigation';navigation.append(select);
+      for(const [id,text,step]of [['previousTemperaturePoint','Previous',-1],['nextTemperaturePoint','Next',1]]) {
+        const button=document.createElement('button');button.id=id;button.type='button';button.className='btn secondary small';button.textContent=text;button.setAttribute('aria-label',`${text} temperature point`);button.setAttribute('aria-controls','temperaturePoint temperatureChart');
+        button.addEventListener('click',()=>{selected=Math.max(0,Math.min(points.length-1,selected+step));update();});navigation.append(button);
+      }
+      picker.append(label,navigation);
+      const temperatureControl=document.createElement('div');temperatureControl.className='temperature-point-value';const sliderLabel=document.createElement('label');sliderLabel.textContent='Selected point temperature';sliderLabel.htmlFor='temperaturePointSlider';
+      const slider=document.createElement('input');slider.id='temperaturePointSlider';slider.type='range';slider.min=0;slider.max=30;slider.step=.1;slider.setAttribute('aria-describedby','temperaturePointSummary');slider.addEventListener('input',()=>edit(Number(slider.value)));
+      const temperature=document.createElement('span');temperature.id='selectedPointTemperature';temperatureControl.append(sliderLabel,slider,temperature);
+      const output=document.createElement('output');output.id='temperaturePointSummary';output.setAttribute('aria-live','polite');output.setAttribute('aria-atomic','true');controls.append(picker,temperatureControl,output);
     }
     density.disabled=!variable;document.querySelector('#flattenProfile').disabled=!variable;update();
   }
