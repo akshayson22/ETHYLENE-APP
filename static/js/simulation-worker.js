@@ -1,7 +1,11 @@
 /* Constant-memory implementation of the published one-second recurrences.
    No adaptive time step, approximation of the model, network or retained data. */
 "use strict";
+let profileInterpolation;
+if(typeof module!=='undefined')profileInterpolation=require('./temperature-interpolation.js');
+else {const helper=new URL('temperature-interpolation.js',self.location.href);helper.search=self.location.search;importScripts(helper.href);profileInterpolation=self.TemperatureInterpolation;}
 function validateParameters(params, spec) {
+  if(!['linear','smooth'].includes(params.TemperatureInterpolation===undefined?'linear':params.TemperatureInterpolation))throw new Error('Unsupported temperature interpolation.');
   for (const field of spec) {
     const value = params[field.name];
     if (!Number.isFinite(value) || value < field.min || (field.max !== null && value > field.max) || (field.integer && !Number.isInteger(value))) {
@@ -69,13 +73,12 @@ function simulate(params, spec) {
   let sample=0, o=0.209,c=0,e=0,f=0,removed=0,firstCross=null,crossBase=0,time=dt;
   points.push([time/24,20.9,0,0,0,0]); sample++;
   const profile=params.TemperatureProfile;
-  let segment=0,previousTemperature=profile?null:StorageTemperature;
+  const temperatureCurve=profile?profileInterpolation.prepare(profile,params.TemperatureInterpolation??'linear'):null;
+  let previousTemperature=profile?null:StorageTemperature;
   for(let i=0;i<steps;i++) {
     if(profile) {
       const day=i/86400;
-      while(segment<profile.length-2 && day>profile[segment+1].day)segment++;
-      const a=profile[segment],b=profile[segment+1];
-      const temperature=a.temperature+(b.temperature-a.temperature)*Math.min(1,(day-a.day)/(b.day-a.day));
+      const temperature=temperatureCurve.at(day);
       if(temperature!==previousTemperature) {
         [ko,ke,to,tc,te,decay]=temperatureCoefficients(temperature,diameter,NumberofPerfo);
         previousTemperature=temperature;

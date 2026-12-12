@@ -1,9 +1,16 @@
 # Deployment and rollback
 
+Smooth profiles add `static/js/temperature-interpolation.js`, shared by editor,
+worker (release-versioned importScripts) and CSV. Existing static COPY covers it;
+no new runtime dependency/module COPY is required. Verify helper loading, cubic
+plot path, typed/slider synchronization, cumulative hours, invalid drafts,
+fractional-duration resampling, no-overshoot and Python/browser parity. Legacy
+requests without the optional interpolation mode remain linear.
+
 Point-navigation acceptance covers numbering, elapsed time, fractional final
 days, endpoint disabling, selection clamping and zero worker requests on purely
-selecting a point. Only editor JS/CSS, guide, tests and docs change; no scientific
-equations, APIs, schema, runtime dependencies or shared services are changed.
+selecting a point. Numbering remains independent of interpolation. No scientific
+gas equations, schema, runtime dependencies or shared services are changed.
 
 The static-brand/balanced-input release uses `static/img/simulator-mark.svg` for
 both header and favicon. Animated template, pause UI, generated PNG derivatives

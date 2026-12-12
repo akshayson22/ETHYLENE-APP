@@ -2,7 +2,9 @@ import math
 import numpy as np
 
 def validate_temperature_profile(params):
-    """Validate the bounded, piecewise-linear supply-chain profile."""
+    """Validate the bounded supply-chain profile and interpolation mode."""
+    if params.get("TemperatureInterpolation", "linear") not in ("linear", "smooth"):
+        raise ValueError("Temperature interpolation must be linear or smooth.")
     profile = params.get("TemperatureProfile")
     points = params.get("TemperaturePointsPerDay", 1)
     if not isinstance(points, (int, float)) or not math.isfinite(points) or int(points) != points or not 1 <= points <= 10:
@@ -23,6 +25,63 @@ def validate_temperature_profile(params):
     if profile[0]["day"] != 0 or abs(profile[-1]["day"] - duration) > 1e-10:
         raise ValueError("Temperature profile must cover day zero through the selected duration.")
     return profile
+
+
+def temperature_slopes(profile):
+    """PCHIP derivatives preserve flat sections, knots and local extrema."""
+    days = np.asarray([point["day"] for point in profile], dtype=float)
+    values = np.asarray([point["temperature"] for point in profile], dtype=float)
+    widths = np.diff(days)
+    secants = np.diff(values) / widths
+    slopes = np.zeros(len(profile), dtype=float)
+    if len(profile) == 2:
+        slopes[:] = secants[0]
+        return slopes
+    for index in range(1, len(profile) - 1):
+        before, after = secants[index - 1], secants[index]
+        if before == 0 or after == 0 or np.sign(before) != np.sign(after):
+            continue
+        first = 2 * widths[index] + widths[index - 1]
+        second = widths[index] + 2 * widths[index - 1]
+        slopes[index] = (first + second) / (first / before + second / after)
+
+    def endpoint(first_width, second_width, first_secant, second_secant):
+        slope = ((2 * first_width + second_width) * first_secant - first_width * second_secant) / (first_width + second_width)
+        if np.sign(slope) != np.sign(first_secant):
+            return 0.0
+        if np.sign(first_secant) != np.sign(second_secant) and abs(slope) > 3 * abs(first_secant):
+            return 3 * first_secant
+        return slope
+
+    slopes[0] = endpoint(widths[0], widths[1], secants[0], secants[1])
+    slopes[-1] = endpoint(widths[-1], widths[-2], secants[-1], secants[-2])
+    return slopes
+
+
+def interpolate_temperature(profile, days, mode="linear"):
+    """Evaluate bounded interpolation without changing any selected knot value.
+
+    Legacy callers keep linear interpolation. Smooth callers use shape-preserving
+    cubic Hermite interpolation; two points remain a straight line.
+    """
+    if mode not in ("linear", "smooth"):
+        raise ValueError("Temperature interpolation must be linear or smooth.")
+    knots = np.asarray([point["day"] for point in profile], dtype=float)
+    values = np.asarray([point["temperature"] for point in profile], dtype=float)
+    days = np.clip(np.asarray(days, dtype=float), knots[0], knots[-1])
+    if mode == "linear" or len(profile) == 2:
+        return np.interp(days, knots, values)
+    slopes = temperature_slopes(profile)
+    indices = np.clip(np.searchsorted(knots, days, side="right") - 1, 0, len(profile) - 2)
+    widths = knots[indices + 1] - knots[indices]
+    fraction = (days - knots[indices]) / widths
+    square, cube = fraction * fraction, fraction * fraction * fraction
+    start, end = values[indices], values[indices + 1]
+    interpolated = ((2 * cube - 3 * square + 1) * start
+                    + (cube - 2 * square + fraction) * widths * slopes[indices]
+                    + (-2 * cube + 3 * square) * end
+                    + (cube - square) * widths * slopes[indices + 1])
+    return np.clip(interpolated, np.minimum(start, end), np.maximum(start, end))
 
 
 def production_rates(temperature, oxygen=0.209):
@@ -64,9 +123,8 @@ def run_simulation(params):
     if profile is not None:
         # The reference time grid starts one second after zero. Coefficients for
         # each integration step use its start time, starting at day zero.
-        temperatures = np.interp(np.arange(int((Test_days * 24) / (1 / 3600))) / 86400,
-                                 [point["day"] for point in profile],
-                                 [point["temperature"] for point in profile])
+        temperatures = interpolate_temperature(profile, np.arange(int((Test_days * 24) / (1 / 3600))) / 86400,
+                                               params.get("TemperatureInterpolation", "linear"))
 
     # Error checks (identical to original)
     V_headspace_check = Vl * 1000 - (Wp / 0.001)  # mL

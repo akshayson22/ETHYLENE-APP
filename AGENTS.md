@@ -2,10 +2,16 @@
 
 - Preserve the published ethylene, oxygen, carbon-dioxide, perforation, respiration, scavenger, and time-step equations unless explicitly requested.
 - Variable temperature is an explicitly requested scenario extension: keep Python
-  and worker linear interpolation/coefficient evaluation aligned per second,
+  and worker interpolation/coefficient evaluation aligned per second,
   <=151 points, 0–30 °C, 1–10 intervals/day, no persisted inputs. Constant profiles
   must reproduce scalar results. Reference-air rate comparisons must be labelled
   separately from actual simulated package rates. Test pointer and keyboard edits.
+- The web UI explicitly requests shape-preserving cubic interpolation (PCHIP).
+  Share the same JS helper across editor, worker and CSV; keep Python parity.
+  Preserve point values and avoid overshoot. Legacy requests without a mode stay
+  linear. Typed point temperatures and sliders must stay synchronized; reject
+  invalid drafts without changing the last accepted point. Display cumulative
+  decimal hours alongside elapsed day/clock labels.
 - Keep request work bounded and avoid external services, polling, or retained simulation data.
 - Temperature-point selection is local UI state only: show 1-based point/total,
   day and elapsed days/hh:mm:ss. Previous/Next must respect endpoint bounds,

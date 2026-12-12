@@ -27,6 +27,7 @@ def parse_parameters(values):
                 raise ValueError("Invalid temperature profile.") from error
         params["TemperatureProfile"] = raw_profile
     params["TemperaturePointsPerDay"] = float(values.get("TemperaturePointsPerDay", 1))
+    params["TemperatureInterpolation"] = values.get("TemperatureInterpolation", "linear")
     validate_temperature_profile(params)
     headspace = params["Vl"] * 1000 - params["Wp"] / 0.001
     if not math.isfinite(headspace) or headspace < 100:

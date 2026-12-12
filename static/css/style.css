@@ -1212,7 +1212,11 @@ svg {
 .temperature-point-navigation { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .temperature-point-navigation select { grid-column: 1 / -1; min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .temperature-point-navigation .btn { min-height: 44px; }
-.temperature-point-value input { display: block; width: 100%; margin: 12px 0; accent-color: var(--blue); }
+.temperature-point-value input[type="range"] { display: block; width: 100%; margin: 12px 0; accent-color: var(--blue); }
+.temperature-point-value input[type="number"] { display: block; width: min(100%, 170px); min-height: 44px; padding: 8px 12px; border: 1px solid #c8d6e0; border-radius: 8px; background: white; color: var(--ink); font: inherit; }
+.temperature-point-value input[aria-invalid="true"] { border-color: #b54328; }
+.temperature-point-value label[for="temperaturePointNumber"] { margin-top: 12px; }
+.temperature-point-error { font-size: .8rem; color: #a5341b; margin-top: 6px; min-height: 1.3em; }
 #selectedPointTemperature { font-weight: 650; color: var(--blue); }
 .temperature-point-controls output { grid-column: 1 / -1; font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; padding: 10px 12px; background: var(--soft); border-radius: 8px; font-size: .85rem; }
 .rate-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }

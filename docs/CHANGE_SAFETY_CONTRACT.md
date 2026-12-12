@@ -1,8 +1,11 @@
 # Change-safety contract
 
 December 2026 temperature-profile extension is owner-authorized: evaluate the
-same temperature-dependent coefficients each second using bounded linear
-interpolation, including scavenger decay. Preserve scalar-profile equivalence
+same temperature-dependent coefficients each second using bounded profile
+interpolation, including scavenger decay. The owner-requested smooth UI uses
+shape-preserving cubic Hermite interpolation through the existing points, not
+averaging. Editor, worker, Python fallback and CSV must use the same curve.
+Legacy requests default to linear when the optional mode is absent. Preserve scalar-profile equivalence
 and cross-language parity. This extension is not independent model validation.
 CO₂ respiration uses the existing RQ=0.85; comparison temperatures use stated air
 oxygen while actual end rates use the simulated oxygen. No ingestion, database,

@@ -15,7 +15,7 @@ document.addEventListener("DOMContentLoaded", () => {
     csvButton.disabled=copyButton.disabled=true;setStatus(message);
   }
   const temperatureEditor=window.createTemperatureEditor(form,queue);
-  function params() {const values=Object.fromEntries(spec.map(p=>[p.name,Number(form.elements[p.name].value)]));const profile=temperatureEditor.values();if(profile)values.TemperatureProfile=profile;return values;}
+  function params() {const values=Object.fromEntries(spec.map(p=>[p.name,Number(form.elements[p.name].value)]));const profile=temperatureEditor.values();if(profile){values.TemperatureProfile=profile;values.TemperatureInterpolation='smooth';}return values;}
   function syncSlider(field) {
     const input=form.elements[field.name],slider=form.querySelector(`[data-slider="${field.name}"]`),value=Number(input.value);
     if(input.value!=="" && Number.isFinite(value)) {
@@ -149,7 +149,8 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelector("#loadExample").addEventListener("click",example);
   csvButton.addEventListener("click",()=>{
     if(!result)return;
-    function temperatureAt(day){const profile=result.params.TemperatureProfile;if(!profile)return result.params.StorageTemperature;for(let i=1;i<profile.length;i++)if(day<=profile[i].day){const a=profile[i-1],b=profile[i];return a.temperature+(b.temperature-a.temperature)*(day-a.day)/(b.day-a.day);}return profile[profile.length-1].temperature;}
+    const temperatureCurve=result.params.TemperatureProfile?window.TemperatureInterpolation.prepare(result.params.TemperatureProfile,result.params.TemperatureInterpolation??'linear'):null;
+    function temperatureAt(day){return temperatureCurve?temperatureCurve.at(day):result.params.StorageTemperature;}
     const text="time_days,oxygen_percent,co2_percent,ethylene_ppm,temperature_c\n"+result.rows.map(row=>[...row,temperatureAt(row[0])].join(",")).join("\n");
     const url=URL.createObjectURL(new Blob([text],{type:"text/csv;charset=utf-8"}));const a=el("a");a.href=url;a.download="ethylene-sampled-results.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     setStatus(`Downloaded ${result.rows.length} sampled plot rows, not the full one-second series.`);

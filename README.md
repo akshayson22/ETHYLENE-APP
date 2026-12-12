@@ -155,7 +155,7 @@ The footer introduces scenario exploration: “Explore packaging scenarios” an
 “Compare temperature profiles, package settings and gas changes over time.”
 
 Point navigation displays a 1-based point number/total, decimal day and elapsed
-`days hh:mm:ss` from zero. Previous/Next stop at the ends. Selecting a point
+`days hh:mm:ss` and cumulative decimal hours from zero. Previous/Next stop at the ends. Selecting a point
 never edits the profile, invalidates exports or sends a worker/server request.
 Times are rounded to the nearest second for display only, including fractional
 final days. Selection is clamped after duration/density changes. The guide and
@@ -173,8 +173,15 @@ Defaults: fruit mass 0.5 kg, temperature 8 °C, perforation diameter 100 µm,
 20 perforations, scavenger 0 g, package volume 1 L, duration 5 days; auto update on.
 Choose constant storage or variable supply-chain temperature. The local editor
 offers 1–10 intervals/day plus the final endpoint (maximum 151 handles over 15
-days), mouse dragging, keyboard controls and a selected-point slider. Temperature
-is interpolated linearly at each one-second model step, within 0–30 °C. Changing
+days), mouse dragging, keyboard controls, a selected-point slider and a typed
+temperature field (0–30 °C, decimal values supported). Invalid/empty drafts are
+not applied; the last accepted point is retained. The slider and typed field
+stay synchronized, including resampled fractional temperatures. Temperature
+uses shape-preserving cubic Hermite interpolation (PCHIP) at each one-second
+model step, without moving selected points or overshooting adjacent values. The
+editor curve, worker and CSV use one shared JS helper; Python fallback matches.
+Legacy callers without `TemperatureInterpolation` keep linear interpolation;
+the UI explicitly sends `smooth`. No gas equations or time steps change. Changing
 duration/density resamples the current profile; extension holds its last value.
 Constant mode and flatten restore the scalar temperature. Nothing is retained.
 
@@ -183,4 +190,4 @@ reference oxygen, independently of the scenario; actual end-of-package rates use
 the simulated oxygen and final temperature. CO₂ rate uses RQ=0.85. Units are mL
 CO₂ kg⁻¹ h⁻¹ and µL C₂H₄ kg⁻¹ h⁻¹, not package concentration. Variable-temperature
 use extends the constant-condition model and requires experimental validation.
-CSV includes interpolated temperature alongside the bounded gas samples.
+CSV includes the same interpolated temperature alongside the bounded gas samples.
