@@ -1,5 +1,11 @@
 # Deployment and rollback
 
+Freeform editing adds `static/js/profile-editing.js` (pure state edits, no runtime
+dependency). Existing static COPY covers it. Verify arbitrary-time insertion,
+XY dragging/crossing, exact hours, endpoint protection, undo/redo, capacity,
+duration recovery, touch cancellation and original browser regressions. All
+model/ingestion/API contracts and one-second equations remain unchanged.
+
 Smooth profiles add `static/js/temperature-interpolation.js`, shared by editor,
 worker (release-versioned importScripts) and CSV. Existing static COPY covers it;
 no new runtime dependency/module COPY is required. Verify helper loading, cubic

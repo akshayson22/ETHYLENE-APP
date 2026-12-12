@@ -1204,7 +1204,8 @@ svg {
 :root { --profile-blue: #005caa; }
 .temperature-editor { padding: clamp(16px, 3vw, 26px); }
 .temperature-svg { width: 100%; display: block; min-height: 180px; }
-.temperature-svg circle { cursor: ns-resize; touch-action: none; }
+.temperature-svg { cursor: crosshair; touch-action: none; }
+.temperature-svg circle { cursor: move; touch-action: none; }
 .temperature-svg circle:focus { outline: none; stroke: #94b52f; stroke-width: 4px; }
 .temperature-point-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 16px 24px; }
 .temperature-point-controls > div { min-width: 0; }
@@ -1217,6 +1218,15 @@ svg {
 .temperature-point-value input[aria-invalid="true"] { border-color: #b54328; }
 .temperature-point-value label[for="temperaturePointNumber"] { margin-top: 12px; }
 .temperature-point-error { font-size: .8rem; color: #a5341b; margin-top: 6px; min-height: 1.3em; }
+.profile-edit-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 6px; }
+.profile-edit-toolbar .btn { min-height: 44px; }
+#profileChangeCount { font-size: .8rem; color: var(--muted); margin-left: auto; }
+#profileEditMessage { min-height: 1.4em; font-size: .85rem; color: var(--blue); }
+.temperature-point-picker label[for="temperaturePointHours"] { margin-top: 14px; }
+#temperaturePointHours { width: min(100%, 190px); min-height: 44px; padding: 8px 12px; border: 1px solid #c8d6e0; border-radius: 8px; font: inherit; color: var(--ink); background: white; }
+#temperaturePointHours[readonly] { background: var(--soft); }
+#temperaturePointHours[aria-invalid="true"] { border-color: #b54328; }
+#temperatureTimeHelp { margin-top: 6px; }
 #selectedPointTemperature { font-weight: 650; color: var(--blue); }
 .temperature-point-controls output { grid-column: 1 / -1; font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; padding: 10px 12px; background: var(--soft); border-radius: 8px; font-size: .85rem; }
 .rate-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }

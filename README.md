@@ -176,9 +176,25 @@ the original supplied PowerPoint remains untouched. No new runtime dependency.
 
 Defaults: fruit mass 0.5 kg, temperature 8 °C, perforation diameter 100 µm,
 20 perforations, scavenger 0 g, package volume 1 L, duration 5 days; auto update on.
-Choose constant storage or variable supply-chain temperature. The local editor
-offers 1–10 intervals/day plus the final endpoint (maximum 151 handles over 15
-days), mouse dragging, keyboard controls, a selected-point slider and a typed
+Choose constant storage or variable supply-chain temperature. Click anywhere in
+the plot to add a change, or use Add change. Drag any handle in both directions;
+changes may cross neighbours and are kept in chronological order. Type exact
+elapsed hours and temperature, or use the slider/keyboard. Left/Right moves one
+minute (Shift: one hour), Up/Down edits temperature; Delete removes an interior
+change. End times remain at zero and the selected duration; endpoint temperatures
+are editable. Duplicate times cannot represent two temperatures: select the
+existing change or choose another time. Maximum 151 changes over 15 days.
+
+Starter/day (1–10) is optional initial/resampling spacing, not a time restriction.
+Resampling and flattening can be undone. Undo/redo stores at most 30 profile
+edits in memory; a complete drag is one edit and cancelled touch gestures revert.
+Duration changes preserve interior times, sample a new endpoint when shortened,
+and hold the final temperature on extension. Extension at capacity is rejected
+without losing changes. Duration/input resets clear incompatible undo history.
+Switching to constant mode retains the custom profile in memory for switching
+back; reloading/resetting clears it. No storage, network or new polling is used.
+
+The editor also retains a selected-point slider and a typed
 temperature field (0–30 °C, decimal values supported). Invalid/empty drafts are
 not applied; the last accepted point is retained. The slider and typed field
 stay synchronized, including resampled fractional temperatures. Temperature
@@ -187,7 +203,7 @@ model step, without moving selected points or overshooting adjacent values. The
 editor curve, worker and CSV use one shared JS helper; Python fallback matches.
 Legacy callers without `TemperatureInterpolation` keep linear interpolation;
 the UI explicitly sends `smooth`. No gas equations or time steps change. Changing
-duration/density resamples the current profile; extension holds its last value.
+starter spacing resamples the current profile; extension holds its last value.
 Constant mode and flatten restore the scalar temperature. Nothing is retained.
 
 Rate dropdowns compare fruit CO₂ respiration and ethylene production at 20.9%
@@ -196,3 +212,6 @@ the simulated oxygen and final temperature. CO₂ rate uses RQ=0.85. Units are m
 CO₂ kg⁻¹ h⁻¹ and µL C₂H₄ kg⁻¹ h⁻¹, not package concentration. Variable-temperature
 use extends the constant-condition model and requires experimental validation.
 CSV includes the same interpolated temperature alongside the bounded gas samples.
+
+Freeform checks: `npm run test:editor` (19 pure state contracts) and
+`node tools/freeform_acceptance.cjs [url]` (browser gestures and recovery).

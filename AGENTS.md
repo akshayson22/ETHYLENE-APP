@@ -13,6 +13,11 @@
   invalid drafts without changing the last accepted point. Display cumulative
   decimal hours alongside elapsed day/clock labels.
 - Keep request work bounded and avoid external services, polling, or retained simulation data.
+- Freeform profiles may place changes at any ordered time, not only starter-grid
+  times. Keep endpoint times anchored, support crossing/reordering, add/delete,
+  typed elapsed hours, touch cancellation and bounded 30-step undo/redo. Preserve
+  accepted changes on duration extension; reject capacity overflow clearly.
+  Run `npm run test:editor` and the freeform browser acceptance tool.
 - Temperature-point selection is local UI state only: show 1-based point/total,
   day and elapsed days/hh:mm:ss. Previous/Next must respect endpoint bounds,
   preserve readings and cause no recalculation or export invalidation.
