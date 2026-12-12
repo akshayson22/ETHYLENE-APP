@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+import json
 import threading
 import time
 from collections import OrderedDict, deque
@@ -12,6 +13,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from calculations import run_simulation
 from presentation import PARAMETERS, parse_parameters, summarize
+
+COMMODITIES = json.loads((Path(__file__).parent / "static/commodities.json").read_text(encoding="utf-8"))
 
 APP_BASE_PATH = os.environ.get("APP_BASE_PATH", "/ethyleneprediction").rstrip("/")
 if APP_BASE_PATH not in {"", "/ethyleneprediction", "/researchapplications/ethyleneprediction"}:
@@ -26,7 +29,7 @@ app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
 
 @app.context_processor
 def simulation_controls():
-    return {"parameters": PARAMETERS, "asset_version": release_sha()}
+    return {"parameters": PARAMETERS, "commodity_catalog": COMMODITIES, "asset_version": release_sha()}
 
 
 def release_sha():
@@ -150,6 +153,7 @@ def index():
             fields["Test_days"] = request.form.get("Test_days", "").strip()
             fields["TemperatureProfile"] = request.form.get("TemperatureProfile", "").strip()
             fields["TemperatureInterpolation"] = request.form.get("TemperatureInterpolation", "linear").strip()
+            fields["Commodity"] = request.form.get("Commodity", "avocado").strip()
 
             # Convert to floats (validation will happen in run_simulation too)
             params = parse_parameters(fields)

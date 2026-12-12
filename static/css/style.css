@@ -1258,6 +1258,22 @@ svg {
 .header-inner { padding-top: 12px; padding-bottom: 12px; }
 .app-shell { padding-top: 20px; }
 .app-mark { display: block; width: 58px; height: 58px; flex: 0 0 58px; }
+.commodity-picker { margin: 0 0 18px; }
+.commodity-picker > label { display: block; margin-bottom: 8px; font-weight: 650; }
+.commodity-select-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.commodity-select-row select { width: 100%; min-width: 0; min-height: 46px; border: 1px solid #c8d6e0; border-radius: 8px; padding: 8px; background: white; color: var(--ink); font: inherit; }
+#commodityIcon { display: inline-block; flex: 0 0 40px; font-size: 32px; }
+.commodity-motion { animation: commodity-arrival 1.2s ease-in-out 2; }
+@keyframes commodity-arrival { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-5px) rotate(5deg); } }
+@media (prefers-reduced-motion: reduce) { .commodity-motion { animation: none; } }
+[hidden] { display: none !important; }
+.source-references { margin-top: 20px; padding: 20px; overflow-wrap: anywhere; }
+.source-references a, #referenceResults a { color: var(--blue); text-decoration: underline; font-size: .85rem; }
+#referenceResults .plots { margin-top: 18px; }
+#referenceResults svg { display: block; width: 100%; }
+.reference-table { overflow: auto; margin: 20px 0; max-height: 420px; }
+.reference-table summary { cursor: pointer; min-height: 44px; }
+.reference-table th, .reference-table td { padding: 8px; white-space: nowrap; border-bottom: 1px solid #dde6ec; text-align: left; font-size: .8rem; }
 .brand-lockup { display: flex; align-items: center; gap: 16px; min-width: 0; }
 @media (max-width: 620px) { .brand-lockup { width: 100%; gap: 8px; } }
 @media (min-width: 621px) { .workspace-heading { margin-bottom: 16px; } .workspace-heading h1 { font-size: 1.65rem; } .workspace-heading > div > p:last-child { font-size: .83rem; } }

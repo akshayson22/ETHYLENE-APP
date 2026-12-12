@@ -1,5 +1,14 @@
 # Deployment and rollback
 
+The 20-commodity reference explorer adds two JS assets and `static/commodities.json`;
+existing static COPY covers them. The default is avocado at 5 °C. Mode/density
+selectors are removed; flat/freeform profiles share the same editor. Run existing
+browser tests, freeform acceptance, `node tools/test-commodity-rates.cjs`, and
+`node tools/commodity_acceptance.cjs <url>`. Other commodities must never run the
+avocado solver, even through server fallback or a forged worker request. Verify
+source links, range units, unsupported-temperature gaps, safe exports and reduced
+motion. See `docs/COMMODITY_EVIDENCE.md`; no database/dependency/service changes.
+
 Freeform editing adds `static/js/profile-editing.js` (pure state edits, no runtime
 dependency). Existing static COPY covers it. Verify arbitrary-time insertion,
 XY dragging/crossing, exact hours, endpoint protection, undo/redo, capacity,

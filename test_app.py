@@ -67,7 +67,8 @@ def test_release_assets_are_cached_but_results_are_not(monkeypatch):
     assert page.headers["Cache-Control"] == "no-store"
     assert b"ATB" not in page.data and b"simulator-mark.svg" in page.data
     assert b"toggleLogoMotion" not in page.data and b"brand-animation" not in page.data
-    assert b'value="supply" selected' in page.data
+    assert b'id="profileMode"' not in page.data and b'id="profileDensity"' not in page.data
+    assert b'id="commoditySelect"' in page.data and b'id="commodityConfig"' in page.data
 
 
 def test_static_mark_is_local_small_and_loadable():

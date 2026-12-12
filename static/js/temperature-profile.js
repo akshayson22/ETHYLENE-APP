@@ -1,12 +1,11 @@
 /* Local freeform editor. Only plain day/temperature pairs reach the model. */
 "use strict";
 window.createTemperatureEditor=function(form,changed) {
-  const mode=document.querySelector('#profileMode'),density=document.querySelector('#profileDensity');
   const host=document.querySelector('#temperatureChart'),controls=document.querySelector('#temperaturePointControls');
   const hidden=document.querySelector('#temperatureProfileValue'),message=document.querySelector('#profileEditMessage');
   const editing=window.ProfileEditing,ns='http://www.w3.org/2000/svg';
   let points=[],selected=0,svg,line,handles=[],chartWidth=730,dragging=null,typingBefore=null;
-  let undoStack=[],redoStack=[],storedVariable=null;
+  let undoStack=[],redoStack=[];
   const duration=()=>Math.max(1/86400,Math.min(15,Number(form.elements.Test_days.value)||5));
   const base=()=>Number(form.elements.StorageTemperature.value)||0;
   const bounded=t=>Math.max(0,Math.min(30,t));
@@ -27,12 +26,11 @@ window.createTemperatureEditor=function(form,changed) {
     return `${i+1}/${points.length} · D${Math.floor(s/86400)} ${clock} · ${total}`;
   }
   function toolbar() {
-    const variable=mode.value==='supply';
-    document.querySelector('#addTemperatureChange').disabled=!variable||points.length>=editing.MAX_POINTS;
-    document.querySelector('#deleteTemperatureChange').disabled=!variable||selected===0||selected===points.length-1;
-    document.querySelector('#undoTemperatureEdit').disabled=!variable||undoStack.length===0;
-    document.querySelector('#redoTemperatureEdit').disabled=!variable||redoStack.length===0;
-    document.querySelector('#flattenProfile').disabled=!variable;density.disabled=!variable;
+    const pending=typingBefore&&different(typingBefore);
+    document.querySelector('#addTemperatureChange').disabled=points.length>=editing.MAX_POINTS;
+    document.querySelector('#deleteTemperatureChange').disabled=selected===0||selected===points.length-1;
+    document.querySelector('#undoTemperatureEdit').disabled=undoStack.length===0&&!pending;
+    document.querySelector('#redoTemperatureEdit').disabled=redoStack.length===0||!!pending;
     document.querySelector('#profileChangeCount').textContent=`${points.length} / ${editing.MAX_POINTS} changes`;
   }
   function remember(before) {
@@ -40,7 +38,7 @@ window.createTemperatureEditor=function(form,changed) {
     undoStack.push(before);if(undoStack.length>30)undoStack.shift();redoStack=[];toolbar();
   }
   function commitTyping() {if(typingBefore){const before=typingBefore;typingBefore=null;remember(before);}}
-  function save() {hidden.value=mode.value==='supply'?JSON.stringify(points):'';}
+  function save() {hidden.value=JSON.stringify(points);}
   function update(keepDraft=false) {
     const curve=window.TemperatureInterpolation.prepare(points,'smooth'),x=d=>50+d/duration()*chartWidth,y=t=>210-t*6;
     let path=`M ${x(points[0].day)} ${y(points[0].temperature)}`;
@@ -70,13 +68,13 @@ window.createTemperatureEditor=function(form,changed) {
     commitTyping();const from=backward?undoStack:redoStack,to=backward?redoStack:undoStack;if(!from.length)return;
     to.push(snapshot());const state=from.pop();points=clone(state.points);selected=Math.min(state.selected,points.length-1);draw();message.textContent=backward?'Temperature edit undone.':'Temperature edit restored.';changed();
   }
-  function starter(flat=false) {
-    const old=points,end=duration(),count=Math.ceil(end*Number(density.value)),curve=old.length?window.TemperatureInterpolation.prepare(old,'smooth'):null;
-    points=Array.from({length:count+1},(_,i)=>{const day=i===count?end:i/Number(density.value);return{day,temperature:flat?bounded(base()):curve?curve.at(day):bounded(base())};});selected=Math.min(selected,points.length-1);
+  function starter() {
+    const end=duration(),count=Math.ceil(end);
+    points=Array.from({length:count+1},(_,i)=>({day:i===count?end:i,temperature:bounded(base())}));selected=Math.min(selected,points.length-1);
   }
   function shape(tag,attrs,text) {const e=document.createElementNS(ns,tag);for(const[k,v]of Object.entries(attrs))e.setAttribute(k,v);if(text)e.textContent=text;svg.append(e);return e;}
   function buildControls() {
-    controls.replaceChildren();if(mode.value!=='supply')return;
+    controls.replaceChildren();
     const picker=node('div',null,{class:'temperature-point-picker'}),select=node('select',null,{id:'temperaturePoint','aria-describedby':'temperaturePointSummary'});
     const label=node('label','Edit temperature point',{for:'temperaturePoint'});
     points.forEach((p,i)=>select.append(node('option',compactLabel(i),{value:i,title:pointLabel(i)})));
@@ -118,7 +116,7 @@ window.createTemperatureEditor=function(form,changed) {
     for(let i=0;i<=4;i++)shape('text',{x:50+i*chartWidth/4,y:237,'text-anchor':'middle',fill:'#526171','font-size':12},`${(duration()*i/4).toFixed(2)}`);
     shape('text',{x:50+chartWidth/2,y:257,'text-anchor':'middle',fill:'#526171','font-size':12},'Time · days');
     line=shape('path',{fill:'none',stroke:'#729225','stroke-width':3,'data-temperature-curve':'smooth'});
-    if(mode.value==='supply')points.forEach((p,i)=>{
+    points.forEach((p,i)=>{
       const handle=shape('circle',{r:5,fill:'#005caa',stroke:'white','stroke-width':2,tabindex:0,role:'slider','data-point-index':i,'aria-valuemin':0,'aria-valuemax':30,'aria-orientation':'vertical'});handles.push(handle);
       handle.addEventListener('focus',()=>{if(!dragging){commitTyping();selected=i;update();}});
       handle.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','Home','End'].includes(e.key)){e.preventDefault();selected=i;edit(e.key==='Home'?0:e.key==='End'?30:points[i].temperature+(e.key==='ArrowUp'?.5:-.5));}else if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();action(()=>editing.move(points,i,boundedDay(points[i].day+(e.key==='ArrowRight'?1:-1)*(e.shiftKey?1/24:1/1440)),points[i].temperature,duration()));}else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();action(()=>editing.remove(points,i,duration()));}});
@@ -127,7 +125,7 @@ window.createTemperatureEditor=function(form,changed) {
   }
   function position(event) {const matrix=svg?.getScreenCTM();if(!matrix)return null;return new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());}
   host.addEventListener('pointerdown',event=>{
-    if(mode.value!=='supply'||event.button!==0||!event.isPrimary)return;
+    if(event.button!==0||!event.isPrimary)return;
     const local=position(event);if(!local||local.x<50||local.x>50+chartWidth||local.y<30||local.y>210)return;
     commitTyping();const before=snapshot(),handle=event.target.closest('[data-point-index]'),inverse=svg.getScreenCTM().inverse();
     try {
@@ -151,22 +149,21 @@ window.createTemperatureEditor=function(form,changed) {
   }
   host.addEventListener('pointerup',e=>finishGesture(e));host.addEventListener('pointercancel',e=>finishGesture(e,true));host.addEventListener('lostpointercapture',e=>finishGesture(e,true));
   document.querySelector('#addTemperatureChange').addEventListener('click',()=>action(()=>{
-    let i=selected<points.length-1?selected:0;if(selected===points.length-1)for(let j=1;j<points.length-1;j++)if(points[j+1].day-points[j].day>points[i+1].day-points[i].day)i=j;
+    let i=selected<points.length-1?selected:0;
+    if(selected===points.length-1||points[i+1].day-points[i].day<=Math.max(1e-11,duration()*1e-8))for(let j=1;j<points.length-1;j++)if(points[j+1].day-points[j].day>points[i+1].day-points[i].day)i=j;
     const day=(points[i].day+points[i+1].day)/2;return editing.add(points,day,window.TemperatureInterpolation.prepare(points,'smooth').at(day),duration());
   }));
   document.querySelector('#deleteTemperatureChange').addEventListener('click',()=>action(()=>editing.remove(points,selected,duration())));
   document.querySelector('#undoTemperatureEdit').addEventListener('click',()=>travel(true));document.querySelector('#redoTemperatureEdit').addEventListener('click',()=>travel(false));
   document.querySelector('#flattenProfile').addEventListener('click',()=>{commitTyping();const before=snapshot();points=points.map(p=>({day:p.day,temperature:bounded(base())}));draw();remember(before);if(different(before))changed();});
-  density.addEventListener('change',()=>{commitTyping();const before=snapshot();starter();draw();remember(before);message.textContent='Starter spacing applied. Undo restores the previous shape.';changed();});
-  mode.addEventListener('change',()=>{commitTyping();undoStack=[];redoStack=[];try{if(mode.value==='constant'){storedVariable=snapshot();points=[{day:0,temperature:base()},{day:duration(),temperature:base()}];}else if(storedVariable){points=editing.resize(storedVariable.points,duration()).points;selected=Math.min(storedVariable.selected,points.length-1);storedVariable=null;}else starter(true);message.textContent='';}catch(error){mode.value='constant';points=[{day:0,temperature:base()},{day:duration(),temperature:base()}];message.textContent=error.message;}selected=Math.min(selected,points.length-1);draw();changed();});
   window.addEventListener('resize',()=>{if(points.length)draw(false);});
   return {
     sync(name){
-      if(name==='Test_days'&&points.length){commitTyping();try{points=mode.value==='constant'?[{day:0,temperature:base()},{day:duration(),temperature:base()}]:editing.resize(points,duration()).points;selected=Math.min(selected,points.length-1);undoStack=[];redoStack=[];draw();message.textContent='Duration updated; existing change times were preserved where possible.';}catch(error){form.elements.Test_days.value=points.at(-1).day;form.querySelector('[data-slider="Test_days"]').value=points.at(-1).day;message.textContent=error.message;}}
-      else if(name==='StorageTemperature'&&(mode.value==='constant'||points.every(p=>p.temperature===points[0].temperature))){points=points.map(p=>({day:p.day,temperature:mode.value==='constant'?base():bounded(base())}));undoStack=[];redoStack=[];draw();}
+      if(name==='Test_days'&&points.length){commitTyping();try{points=editing.resize(points,duration()).points;selected=Math.min(selected,points.length-1);undoStack=[];redoStack=[];draw();message.textContent='Duration updated; existing change times were preserved where possible.';}catch(error){form.elements.Test_days.value=points.at(-1).day;form.querySelector('[data-slider="Test_days"]').value=points.at(-1).day;message.textContent=error.message;}}
+      else if(name==='StorageTemperature'&&points.every(p=>p.temperature===points[0].temperature)){points=points.map(p=>({day:p.day,temperature:bounded(base())}));undoStack=[];redoStack=[];draw();}
     },
-    reset(){mode.value='supply';density.value='1';selected=0;undoStack=[];redoStack=[];typingBefore=null;storedVariable=null;starter(true);draw();message.textContent='';},
-    values(){save();return mode.value==='supply'?clone(points):undefined;},
-    restore(){try{const saved=JSON.parse(hidden.value||'null');if(saved){points=editing.validate(saved,duration());mode.value='supply';density.value=String(Math.max(1,Math.min(10,Math.round((points.length-1)/duration()))));draw();return;}}catch{/* Ignore rejected form state; server validates independently. */}starter(true);draw();}
+    reset(){selected=0;undoStack=[];redoStack=[];typingBefore=null;starter();draw();message.textContent='';},
+    values(){save();return clone(points);},
+    restore(){try{const saved=JSON.parse(hidden.value||'null');if(saved){points=editing.validate(saved,duration());draw();return;}}catch{/* Ignore rejected form state; server validates independently. */}starter();draw();}
   };
 };

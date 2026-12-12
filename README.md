@@ -166,7 +166,7 @@ when nonzero; cumulative units are hours, or minutes/seconds for short periods.
 The full decimal-day/clock/hour information remains in the summary, tooltip
 and accessible description. Short labels must fit at the supported mobile widths.
 
-Variable temperature is the default (initially flat at 8 °C). The balanced input
+The always-freeform profile starts flat at 5 °C. The balanced input
 panel uses a two-column grid with spaced labels, 44 px controls, short selectors
 and optional Show sliders. Narrow screens use readable rows and normal page
 scrolling; no options are clipped or trapped in an internal scroll area.
@@ -174,9 +174,9 @@ The header and favicon share one small static blue/green avocado SVG. The former
 animated package, pause control and generated PNG derivatives have been retired;
 the original supplied PowerPoint remains untouched. No new runtime dependency.
 
-Defaults: fruit mass 0.5 kg, temperature 8 °C, perforation diameter 100 µm,
+Defaults: avocado, fruit mass 0.5 kg, temperature 5 °C, perforation diameter 100 µm,
 20 perforations, scavenger 0 g, package volume 1 L, duration 5 days; auto update on.
-Choose constant storage or variable supply-chain temperature. Click anywhere in
+Leave the profile flat for constant storage or edit the supply chain. Click anywhere in
 the plot to add a change, or use Add change. Drag any handle in both directions;
 changes may cross neighbours and are kept in chronological order. Type exact
 elapsed hours and temperature, or use the slider/keyboard. Left/Right moves one
@@ -185,14 +185,12 @@ change. End times remain at zero and the selected duration; endpoint temperature
 are editable. Duplicate times cannot represent two temperatures: select the
 existing change or choose another time. Maximum 151 changes over 15 days.
 
-Starter/day (1–10) is optional initial/resampling spacing, not a time restriction.
-Resampling and flattening can be undone. Undo/redo stores at most 30 profile
+There are no mode/density selectors. Flattening can be undone. Undo/redo stores at most 30 profile
 edits in memory; a complete drag is one edit and cancelled touch gestures revert.
 Duration changes preserve interior times, sample a new endpoint when shortened,
 and hold the final temperature on extension. Extension at capacity is rejected
 without losing changes. Duration/input resets clear incompatible undo history.
-Switching to constant mode retains the custom profile in memory for switching
-back; reloading/resetting clears it. No storage, network or new polling is used.
+Reloading/resetting clears profile history. No storage, network or new polling is used.
 
 The editor also retains a selected-point slider and a typed
 temperature field (0–30 °C, decimal values supported). Invalid/empty drafts are
@@ -203,8 +201,8 @@ model step, without moving selected points or overshooting adjacent values. The
 editor curve, worker and CSV use one shared JS helper; Python fallback matches.
 Legacy callers without `TemperatureInterpolation` keep linear interpolation;
 the UI explicitly sends `smooth`. No gas equations or time steps change. Changing
-starter spacing resamples the current profile; extension holds its last value.
-Constant mode and flatten restore the scalar temperature. Nothing is retained.
+duration preserves change times where possible; extension holds its last value.
+Flatten restores the scalar temperature. Nothing is retained.
 
 Rate dropdowns compare fruit CO₂ respiration and ethylene production at 20.9%
 reference oxygen, independently of the scenario; actual end-of-package rates use
@@ -215,3 +213,26 @@ CSV includes the same interpolated temperature alongside the bounded gas samples
 
 Freeform checks: `npm run test:editor` (19 pure state contracts) and
 `node tools/freeform_acceptance.cjs [url]` (browser gestures and recovery).
+
+## Fresh commodity reference explorer
+
+The selector contains 20 important commodities, with avocado selected initially.
+Avocado retains its original full package solver. The other 19 show published
+air-rate ranges (CO₂ and ethylene where finite data exist), batch rates, full-time
+temperature-journey envelopes and linked sources. They do **not** run avocado
+kinetics under a different fruit name. Source coverage, cultivar/stage and missing
+or censored rates are explicit. Unsupported temperatures create gaps, not zeros.
+Avocado's own UC Davis comparison data and original package-model paper are linked
+below the numerical results, including the original published PDF link.
+
+`static/commodities.json` is the versioned evidence catalog. No source images,
+article copies, tracking or remote API requests are loaded. Each commodity has a
+brief animated local illustration with reduced-motion support. Read
+`docs/COMMODITY_EVIDENCE.md` for interpolation, units, evidence limitations and
+publisher reuse restrictions. No full non-avocado package model is claimed.
+
+Run `node tools/test-commodity-rates.cjs` and
+`node tools/commodity_acceptance.cjs [url]` alongside all original regressions.
+CSV/copy exports distinguish reference air rates from package concentrations and
+include source links. Calculation remains local, bounded and stateless. The UI
+uses 0–30 °C freeform temperatures; legacy scalar API limits remain unchanged.

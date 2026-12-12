@@ -1,0 +1,74 @@
+/* Linked evidence explorer. No remote images, requests, storage or invented kinetics. */
+"use strict";
+window.createCommodityUI=function(form,onChange) {
+  const catalog=JSON.parse(document.querySelector('#commodityConfig').textContent);
+  const select=document.querySelector('#commoditySelect'),icon=document.querySelector('#commodityIcon');
+  const reference=document.querySelector('#referenceResults'),avocado=document.querySelector('#avocadoResults');
+  const citations=document.querySelector('#sourceReferences'),rates=window.CommodityRates;
+  const comparisonTemperatures=new Map();
+  const el=(tag,text,className)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(className)node.className=className;return node;};
+  const fmt=value=>value.toLocaleString(undefined,{maximumFractionDigits:3});
+  const selected=()=>catalog.commodities.find(item=>item.id===select.value)||catalog.commodities[0];
+  function link(text,url) {const node=el('a',text);node.href=url;node.target='_blank';node.rel='noopener noreferrer';return node;}
+  function sourceLink(item=selected()){return link('Visit original data · UC Davis',catalog.source_base+item.source);}
+  function setMode() {
+    const item=selected(),isReference=!item.package_model;
+    icon.textContent=item.icon;icon.classList.remove('commodity-motion');void icon.offsetWidth;icon.classList.add('commodity-motion');
+    document.querySelector('#commodityDescription').textContent=isReference?'Published air-rate ranges · package kinetics not available':'Avocado package model + published air-rate references';
+    for(const name of ['Perforationdiamicron','NumberofPerfo','mryan','Vl']) {
+      const field=form.elements[name].closest('.parameter-field');field.hidden=isReference;
+      field.querySelectorAll('input,button').forEach(node=>{node.disabled=isReference;});
+    }
+    avocado.hidden=isReference;reference.hidden=!isReference;
+    document.querySelector('.research-badge').textContent=isReference?'Published rate references':'Published avocado model';
+    document.querySelector('#resultStepLabel').textContent=isReference?'Air-rate reference explorer':'One-second model step';
+    citations.replaceChildren(el('h3','Sources & calculation basis'));
+    citations.append(el('p',`${item.name}: ${item.note}`),sourceLink(item));
+    if(item.package_model)citations.append(el('p','Package calculations: Sonawane et al., Postharvest Biology and Technology 209 (2024), 112734. CO₂ uses the existing RQ of 0.85.'),link('Visit original model article',catalog.model_source),document.createTextNode(' · '),link('Open published article PDF',catalog.model_pdf));
+    citations.append(el('p','Other commodities show reference air-rate ranges, not O₂/CO₂/C₂H₄ package concentrations. Temperature interpolation is linear between published rate ranges; temperature itself follows the smooth edited profile. No extrapolation, oxygen-response fitting, ripening model or assumed RQ is applied. Missing rates remain unavailable. Ranges are biological reference ranges, not confidence intervals.','metric-note'));
+    citations.append(el('p',`Reference review: ${catalog.reviewed_on}. Original pages contain cultivar, maturity and handling context. Publisher material remains with its authors; use original links for permitted downloads. No source photographs or PDFs are hosted here.`,'metric-note'));
+    const details=el('details'),summary=el('summary','Reference temperature points & units');details.append(summary);
+    for(const kind of ['respiration','ethylene'])details.append(el('p',`${kind==='respiration'?'CO₂':'C₂H₄'} (${catalog.units[kind]}): ${(item[kind]||[]).map(row=>`${row[0]} °C: ${row[1]}–${row[2]}`).join('; ')||'No finite temperature series used; see note above.'}`,'metric-note'));
+    citations.append(details);
+  }
+  function rateCard(item,kind,initialTemperature) {
+    const card=el('article',undefined,'metric-card'),label=el('label',kind==='respiration'?'CO₂ respiration · air':'Ethylene production · air');
+    const picker=el('select');picker.id=`reference-temperature-${kind}`;label.htmlFor=picker.id;
+    const comparisonKey=`${item.id}:${kind}`;
+    initialTemperature=comparisonTemperatures.get(comparisonKey)??initialTemperature;
+    const temperatures=new Set([initialTemperature,...(item[kind]||[]).map(row=>row[0])]);
+    if(kind==='ethylene'&&item.ethylene_band){temperatures.add(item.ethylene_band.from);temperatures.add(item.ethylene_band.to);}
+    [...temperatures].sort((a,b)=>a-b).forEach(t=>{const option=el('option',`${fmt(t)} °C`);option.value=t;picker.append(option);});picker.value=initialTemperature;
+    const value=el('div',undefined,'metric-value'),method=el('p',undefined,'metric-note'),batch=el('p',undefined,'metric-note');
+    function update(){comparisonTemperatures.set(comparisonKey,Number(picker.value));const result=rates.rateAt(item,kind,Number(picker.value));value.textContent=result?`${fmt(result.low)}–${fmt(result.high)} ${catalog.units[kind]}`:'Not available at this temperature';method.textContent=result?result.method:'No extrapolation or substitution for missing/censored data.';batch.textContent=result?`For ${fmt(Number(form.elements.Wp.value))} kg: ${fmt(result.low*Number(form.elements.Wp.value))}–${fmt(result.high*Number(form.elements.Wp.value))} ${kind==='respiration'?'mL CO₂/h':'µL C₂H₄/h'}`:'';}
+    picker.addEventListener('change',update);update();card.append(label,picker,value,method,batch,sourceLink(item));return card;
+  }
+  function chart(rows,kind) {
+    const card=el('article',undefined,'plot-card card'),column=kind==='respiration'?2:4;
+    const heading=el('h3',`${kind==='respiration'?'CO₂ respiration':'Ethylene production'} · air-rate envelope`);
+    const width=Math.max(280,reference.clientWidth/2-40),height=280,left=62,right=22,top=24,bottom=45;
+    const maxX=rows.at(-1)[0],values=rows.flatMap(row=>[row[column],row[column+1]]).filter(Number.isFinite);
+    card.append(heading,el('p',catalog.units[kind],'metric-note'));
+    if(!values.length){card.append(el('p','No numerical rate within this temperature profile. Choose a temperature covered by the original source.','warning-panel'));return card;}
+    const maxY=Math.max(...values,0.001)*1.12,x=t=>left+t/maxX*(width-left-right),y=v=>height-bottom-v/maxY*(height-top-bottom);
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox',`0 0 ${width} ${height}`);svg.setAttribute('role','img');svg.setAttribute('aria-label',`${heading.textContent}; lower and upper published ranges, missing data shown as gaps`);
+    function shape(tag,attrs,text){const node=document.createElementNS(svg.namespaceURI,tag);for(const[k,v]of Object.entries(attrs))node.setAttribute(k,v);if(text!==undefined)node.textContent=text;svg.append(node);}
+    for(let i=0;i<=4;i++){const value=maxY*i/4;shape('line',{x1:left,x2:width-right,y1:y(value),y2:y(value),stroke:'#dde6ec'});shape('text',{x:left-8,y:y(value)+4,'text-anchor':'end',fill:'#526171','font-size':11},fmt(value));shape('text',{x:x(maxX*i/4),y:height-bottom+20,'text-anchor':'middle',fill:'#526171','font-size':11},fmt(maxX*i/4));}
+    shape('text',{x:width/2,y:height-3,'text-anchor':'middle',fill:'#526171','font-size':12},'Time · days');
+    for(const offset of [0,1]){let path='',connected=false;for(const row of rows){const value=row[column+offset];if(value===null){connected=false;continue;}path+=`${connected?'L':'M'}${x(row[0])} ${y(value)} `;connected=true;}shape('path',{d:path,fill:'none',stroke:offset?'#005caa':'#729225','stroke-width':2,'stroke-dasharray':offset?'none':'5 3'});}
+    card.append(svg,el('p','Green dashed: lower range · blue: upper range. Gaps mean temperature outside the evidence range.','metric-note'),sourceLink());return card;
+  }
+  function render(result) {
+    reference.replaceChildren(el('h2',`${selected().name} · published rate explorer`),el('p','These plots follow your temperature journey in air. They are production rates, not gas concentrations in a package. Package, perforation and scavenger controls do not apply.','warning-panel'));
+    const grid=el('div',undefined,'rate-grid');grid.append(rateCard(selected(),'respiration',result.params.StorageTemperature),rateCard(selected(),'ethylene',result.params.StorageTemperature));
+    const plots=el('div',undefined,'plots');plots.append(chart(result.rows,'respiration'),chart(result.rows,'ethylene'));reference.append(grid,plots);
+    const details=el('details',undefined,'reference-table'),summary=el('summary','Accessible profile values · displayed samples'),table=el('table');
+    const head=el('tr');for(const text of ['Day','°C','CO₂ low','CO₂ high','C₂H₄ low','C₂H₄ high'])head.append(el('th',text));const thead=el('thead');thead.append(head);table.append(thead);
+    const body=el('tbody');for(const row of result.rows.filter((_,i)=>i%Math.max(1,Math.floor(result.rows.length/50))===0||i===result.rows.length-1)){const tr=el('tr');row.forEach(value=>tr.append(el('td',value===null?'Unavailable':fmt(value))));body.append(tr);}table.append(body);details.append(summary,table);reference.append(details);
+  }
+  select.addEventListener('change',()=>{setMode();onChange();});setMode();
+  return {selected,isReference:()=>!selected().package_model,render,
+    calculate(params){return {kind:'reference',commodityId:selected().id,params,rows:rates.profile(selected(),params,window.TemperatureInterpolation)};},
+    sourceLink,
+    reset(){comparisonTemperatures.clear();select.value='avocado';setMode();}};
+};

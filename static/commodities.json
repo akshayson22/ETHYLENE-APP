@@ -1,0 +1,31 @@
+{
+  "version": "2026-12-12.1",
+  "reviewed_on": "2026-12-12",
+  "publisher": "UC Davis Postharvest Research and Extension Center",
+  "source_base": "https://postharvest.ucdavis.edu/produce-facts-sheets/",
+  "model_source": "https://doi.org/10.1016/j.postharvbio.2023.112734",
+  "model_pdf": "https://d-nb.info/135339462X/34",
+  "units": {"respiration": "mL CO₂ kg⁻¹ h⁻¹", "ethylene": "µL C₂H₄ kg⁻¹ h⁻¹"},
+  "commodities": [
+    {"id":"avocado","name":"Avocado","icon":"🥑","source":"avocado","package_model":true,"respiration":[[5,10,25],[10,25,80],[20,40,150]],"ethylene":[],"note":"Published package kinetics are avocado-specific. Reference respiration spans maturity and cultivar; ripening ethylene exceeds 100 µL/kg/h at 20 °C, not a finite temperature curve."},
+    {"id":"apple","name":"Apple · Red Delicious","icon":"🍎","source":"apple-red-delicious","respiration":[[0,2,5],[5,3,7],[10,5,10],[20,12,25]],"ethylene":[[0,1,10],[5,2,20],[10,5,40],[20,20,125]],"note":"Red Delicious reference, not a calibration for every apple cultivar or maturity."},
+    {"id":"banana","name":"Banana · Cavendish","icon":"🍌","source":"banana","respiration":[[13,10,30],[15,12,40],[18,15,60],[20,20,70]],"ethylene":[[13,0.1,2],[15,0.2,5],[18,0.2,8],[20,0.3,10]],"note":"Lower and upper ranges span mature-green and ripening fruit. No extrapolation below 13 °C."},
+    {"id":"mango","name":"Mango","icon":"🥭","source":"mango","respiration":[[10,12,16],[13,15,22],[15,19,28],[20,35,80]],"ethylene":[[10,0.1,0.5],[13,0.2,1],[15,0.3,4],[20,0.5,8]],"note":"Maturity and cultivar affect these ranges; a ripening trajectory is not specified."},
+    {"id":"papaya","name":"Papaya","icon":"🍈","source":"papaya","respiration":[[7,3,5],[10,4,6],[13,10,12],[15,15,35]],"ethylene":[[7,0.1,2],[10,0.2,4],[13,0.5,8],[15,1,15]],"note":"Reference range 7–15 °C. Maturity affects the appropriate storage temperature."},
+    {"id":"pineapple","name":"Pineapple","icon":"🍍","source":"pineapple","respiration":[[7,2,4],[10,3,5],[13,5,8],[15,8,10],[20,15,20]],"ethylene":[],"note":"Ethylene is reported below 0.2 µL/kg/h at 20 °C; a detection bound is not zero or an exact rate."},
+    {"id":"kiwifruit","name":"Kiwifruit · unripe","icon":"🥝","source":"kiwifruit","respiration":[[0,1.5,2],[5,3,4],[10,5,7],[15,9,12],[20,15,20]],"ethylene":[[20,0.1,0.5]],"note":"Unripe ethylene: below 0.1 at 0 °C, 0.1–0.5 at 20 °C. Ripe fruit at 20 °C may reach 50–100; these stages are not mixed into one curve."},
+    {"id":"pear","name":"Pear · Bartlett","icon":"🍐","source":"pear-bartlett","respiration":[[0,2,3],[2,4,5],[5,6,8],[20,15,35]],"ethylene":[[0,0.1,0.5],[5,2,4],[10,5,15],[20,20,100]],"note":"Bartlett only. The ethylene range represented at 0 °C is published for −1 to 0 °C."},
+    {"id":"peach","name":"Peach / nectarine","icon":"🍑","source":"peach","respiration":[[0,2,3],[10,8,12],[20,32,55]],"ethylene":[[5,0.02,10],[10,0.05,50],[20,0.1,160]],"note":"Strong maturity dependence. The censored ethylene lower limit at 0 °C is not used as an exact number; finite ethylene interpolation starts at 5 °C."},
+    {"id":"plum","name":"Plum","icon":"🟣","source":"plum","respiration":[[0,1,1.5],[10,4.2,4.2],[20,8.2,8.2]],"ethylene":[[5,0.02,15],[10,0.04,60],[20,0.1,200]],"note":"Ethylene spans maturity stages. Censored lower limit at 0 °C is omitted from numerical interpolation."},
+    {"id":"strawberry","name":"Strawberry","icon":"🍓","source":"strawberry","respiration":[[0,6,10],[10,25,50],[20,50,100]],"ethylene":[],"note":"No reliable numerical ethylene table was extracted from the current source; no value is invented."},
+    {"id":"orange","name":"Orange","icon":"🍊","source":"orange","respiration":[[5,2,4],[10,3,5],[15,6,12],[20,11,17]],"ethylene":[],"note":"Ethylene is below 0.1 µL/kg/h at 20 °C. That upper bound is not used as a measured rate."},
+    {"id":"mandarin","name":"Mandarin","icon":"🍊","source":"mandarin","respiration":[[5,2,4],[10,3,5],[15,6,10],[20,10,15]],"ethylene":[],"note":"No numerical ethylene temperature series is provided by this reference."},
+    {"id":"grape","name":"Grape · clusters","icon":"🍇","source":"grape","respiration":[[0,1,2],[5,3,4],[10,5,8],[20,12,15]],"ethylene":[],"note":"Respiration includes berries and stems, not isolated berries. No numerical ethylene curve is provided."},
+    {"id":"broccoli","name":"Broccoli · heads","icon":"🥦","source":"broccoli","respiration":[[0,10,11],[5,16,18],[10,38,43],[15,80,90],[20,140,160]],"ethylene":[],"note":"Whole heads; cultivar and maturity matter. Censored ethylene description is not treated as an exact temperature curve."},
+    {"id":"carrot","name":"Carrot · topped","icon":"🥕","source":"carrot","respiration":[[0,5,10],[5,7,13],[10,10,21],[15,13,27],[20,23,48]],"ethylene":[],"note":"Topped carrots, not bunched carrots. Source ethylene is >0.1 at 20 °C; an open bound cannot supply an exact finite rate."},
+    {"id":"cucumber","name":"Cucumber","icon":"🥒","source":"cucumber","respiration":[[10,12,15],[15,12,17],[20,7,24],[25,10,26]],"ethylene":[[20,0.1,1]],"note":"Ethylene is available at 20 °C only. Respiration is non-monotonic in the source; it is not forced into an Arrhenius fit."},
+    {"id":"bell-pepper","name":"Bell pepper","icon":"🫑","source":"bell-pepper","respiration":[[5,3,4],[10,5,8],[20,18,20]],"ethylene":[],"ethylene_band":{"from":10,"to":20,"low":0.1,"high":0.2},"note":"The ethylene range applies over 10–20 °C, not separate temperature-specific measurements."},
+    {"id":"tomato","name":"Tomato · mature-green","icon":"🍅","source":"tomato","respiration":[[5,3,4],[10,6,9],[15,8,14],[20,14,21],[25,18,26]],"ethylene":[[10,1.2,1.5],[20,4.3,4.9]],"note":"Mature-green ripening row from the English reference. Other maturity rows are not combined."},
+    {"id":"lettuce","name":"Lettuce · romaine heads","icon":"🥬","source":"lettuce-romaine","respiration":[[0,4,6],[5,8,12],[10,15,20],[15,19,25],[20,30,38],[25,45,65]],"ethylene":[],"note":"Whole romaine heads, not cut leaves. Ambient ethylene description lacks a precise temperature curve."}
+  ]
+}

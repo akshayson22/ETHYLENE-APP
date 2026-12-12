@@ -10,6 +10,8 @@ PARAMETERS = json.loads((Path(__file__).parent / "static/parameters.json").read_
 
 
 def parse_parameters(values):
+    if values.get("Commodity", "avocado") != "avocado":
+        raise ValueError("Package simulation is available for avocado only. Other commodities use the browser reference-rate explorer, not avocado kinetics.")
     params = {}
     for field in PARAMETERS:
         value = float(values.get(field["name"], ""))

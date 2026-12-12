@@ -1,6 +1,6 @@
 [
   {"name":"Wp","label":"Fruit mass","unit":"kg","min":0.000001,"max":6,"step":0.05,"input_step":"any","slider_min":0.05,"slider_max":6,"default":0.5},
-  {"name":"StorageTemperature","label":"Temperature","unit":"°C","min":-273.14,"max":30,"step":0.5,"input_step":"any","slider_min":0,"slider_max":30,"default":8},
+  {"name":"StorageTemperature","label":"Temperature","unit":"°C","min":-273.14,"ui_min":0,"max":30,"step":0.5,"input_step":"any","slider_min":0,"slider_max":30,"default":5},
   {"name":"Perforationdiamicron","label":"Perforation diameter","unit":"µm","min":0,"max":900,"step":10,"input_step":"any","slider_min":0,"slider_max":900,"default":100},
   {"name":"NumberofPerfo","label":"Number of perforations","unit":"count","min":0,"max":200,"step":1,"input_step":1,"integer":true,"slider_min":0,"slider_max":200,"default":20},
   {"name":"mryan","label":"Scavenger mass","unit":"g","min":0,"max":5,"step":0.1,"input_step":"any","slider_min":0,"slider_max":5,"default":0},

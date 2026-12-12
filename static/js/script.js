@@ -15,7 +15,8 @@ document.addEventListener("DOMContentLoaded", () => {
     csvButton.disabled=copyButton.disabled=true;setStatus(message);
   }
   const temperatureEditor=window.createTemperatureEditor(form,queue);
-  function params() {const values=Object.fromEntries(spec.map(p=>[p.name,Number(form.elements[p.name].value)]));const profile=temperatureEditor.values();if(profile){values.TemperatureProfile=profile;values.TemperatureInterpolation='smooth';}return values;}
+  const commodityUI=window.createCommodityUI(form,queue);
+  function params() {const values=Object.fromEntries(spec.map(p=>[p.name,Number(form.elements[p.name].value)]));values.Commodity=commodityUI.selected().id;const profile=temperatureEditor.values();if(profile){values.TemperatureProfile=profile;values.TemperatureInterpolation='smooth';}return values;}
   function syncSlider(field) {
     const input=form.elements[field.name],slider=form.querySelector(`[data-slider="${field.name}"]`),value=Number(input.value);
     if(input.value!=="" && Number.isFinite(value)) {
@@ -29,6 +30,11 @@ document.addEventListener("DOMContentLoaded", () => {
   function run() {
     clearTimeout(timer);
     if(!form.checkValidity()) {setStatus("Complete the inputs within their supported ranges.");return;}
+    if(commodityUI.isReference()) {
+      try {result=commodityUI.calculate(params());region.classList.remove('is-stale');render();csvButton.disabled=copyButton.disabled=false;setStatus('Updated · published air-rate explorer · missing evidence stays unavailable · on your device');}
+      catch(error){setStatus(error.message);}
+      return;
+    }
     if(!window.Worker || localUnavailable) {setStatus("Using the server fallback…");form.requestSubmit(form.querySelector('[name="update"]'));return;}
     if(worker && region.getAttribute("aria-busy")==="true"){worker.terminate();worker=null;}
     const id=++generation;
@@ -92,6 +98,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function render() {
     region.dataset.hasResult="true";
+    if(result.kind==='reference'){commodityUI.render(result);return;}
     drawChart(document.querySelector("#chartOxygen"),["oxygen","co2"],"Simulated oxygen and carbon dioxide");
     drawChart(document.querySelector("#chartEthylene"),["ethylene"],"Simulated ethylene");
     const metrics=document.querySelector("#metricsRegion");metrics.replaceChildren();
@@ -109,7 +116,7 @@ document.addEventListener("DOMContentLoaded", () => {
     diagnostics.append(el("p","Stable tail means the final-window range is within 1% of the end value or 0.02 percentage points for O₂/CO₂ / 0.005 ppm for ethylene, whichever is larger. This is a numerical settling indicator, not proof of thermodynamic equilibrium or food safety.","metric-note"));
     renderRates();
   }
-  const rateTemperatures={respiration:8,ethylene:8};
+  const rateTemperatures={respiration:5,ethylene:5};
   function renderRates() {
     const host=document.querySelector('#productionRates');host.replaceChildren();
     for(const key of ['respiration','ethylene']) {
@@ -121,6 +128,7 @@ document.addEventListener("DOMContentLoaded", () => {
       select.addEventListener('change',calculate);calculate();card.append(label,select,value,el('p','Temperature comparison at 20.9% O₂ (air reference), not the oxygen-depleted package rate. Changing this selector does not alter the scenario.','metric-note'));host.append(card);
       const end=result.summary.end_rates;
       if(end)card.append(el('p',`Actual package at end: ${fmt(key==='respiration'?end.respiration_co2_ml_kg_h:end.ethylene_production_ul_kg_h,3)} ${key==='respiration'?'mL CO₂ kg⁻¹ h⁻¹':'µL C₂H₄ kg⁻¹ h⁻¹'} at ${fmt(end.temperature_c)} °C and ${fmt(end.oxygen_fraction*100)}% O₂.`,'metric-note'));
+      const citation=el('a','Source · original avocado model');citation.href='https://doi.org/10.1016/j.postharvbio.2023.112734';citation.target='_blank';citation.rel='noopener noreferrer';card.append(citation);
     }
   }
   for(const field of spec) {
@@ -131,31 +139,31 @@ document.addEventListener("DOMContentLoaded", () => {
   form.querySelectorAll("[data-step]").forEach(button=>button.addEventListener("click",()=>{
     const field=spec.find(p=>p.name===button.dataset.step),input=form.elements[field.name];
     const value=(input.value===""?field.default:Number(input.value))+Number(button.dataset.direction)*field.step;
-    input.value=Number(Math.max(field.min,Math.min(field.max??Infinity,value)).toPrecision(12));syncSlider(field);temperatureEditor.sync(field.name);queue();
+    input.value=Number(Math.max(field.ui_min??field.min,Math.min(field.max??Infinity,value)).toPrecision(12));syncSlider(field);temperatureEditor.sync(field.name);queue();
   }));
   form.addEventListener("submit",event=>{
-    if(!window.Worker || localUnavailable)return;
+    if((!window.Worker || localUnavailable)&&!commodityUI.isReference())return;
     event.preventDefault();
     if(event.submitter?.name==="reset") {
       invalidate("Inputs cleared. Enter your package settings or load the example.");spec.forEach(p=>{form.elements[p.name].value="";});
-      temperatureEditor.reset();document.querySelector('#productionRates').replaceChildren();
+      temperatureEditor.reset();document.querySelector('#productionRates').replaceChildren();document.querySelector('#referenceResults').replaceChildren();
       for(const id of ["chartOxygen","chartEthylene","metricsRegion","diagnosticsRegion"])document.querySelector(`#${id}`).replaceChildren();
       region.classList.remove("is-stale");delete region.dataset.hasResult;return;
     }
     invalidate("Updating…");run();
   });
   auto.addEventListener("change",()=>{if(auto.checked)queue();else{clearTimeout(timer);if(worker)invalidate("Auto update paused. Select Update Plots when ready.");}});
-  function example() {invalidate("Loading illustrative example…");spec.forEach(p=>{form.elements[p.name].value=p.default;syncSlider(p);});temperatureEditor.reset();if(auto.checked)run();}
+  function example() {invalidate("Loading illustrative example…");spec.forEach(p=>{form.elements[p.name].value=p.default;syncSlider(p);});commodityUI.reset();temperatureEditor.reset();if(auto.checked)run();}
   document.querySelector("#loadExample").addEventListener("click",example);
   csvButton.addEventListener("click",()=>{
     if(!result)return;
     const temperatureCurve=result.params.TemperatureProfile?window.TemperatureInterpolation.prepare(result.params.TemperatureProfile,result.params.TemperatureInterpolation??'linear'):null;
     function temperatureAt(day){return temperatureCurve?temperatureCurve.at(day):result.params.StorageTemperature;}
-    const text="time_days,oxygen_percent,co2_percent,ethylene_ppm,temperature_c\n"+result.rows.map(row=>[...row,temperatureAt(row[0])].join(",")).join("\n");
-    const url=URL.createObjectURL(new Blob([text],{type:"text/csv;charset=utf-8"}));const a=el("a");a.href=url;a.download="ethylene-sampled-results.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-    setStatus(`Downloaded ${result.rows.length} sampled plot rows, not the full one-second series.`);
+    const text=result.kind==='reference'?`# ${commodityUI.selected().name}; reference air rates; ${commodityUI.sourceLink().href}\n# CO2: mL/kg/h; C2H4: uL/kg/h; blanks: unavailable; ranges are not confidence intervals\ntime_days,temperature_c,co2_low,co2_high,ethylene_low,ethylene_high\n`+result.rows.map(row=>row.map(value=>value??'').join(',')).join('\n'):"time_days,oxygen_percent,co2_percent,ethylene_ppm,temperature_c\n"+result.rows.map(row=>[...row,temperatureAt(row[0])].join(",")).join("\n");
+    const url=URL.createObjectURL(new Blob([text],{type:"text/csv;charset=utf-8"}));const a=el("a");a.href=url;a.download=result.kind==='reference'?`${result.commodityId}-reference-air-rates.csv`:"ethylene-sampled-results.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    setStatus(`Downloaded ${result.rows.length} sampled rows${result.kind==='reference'?' · reference ranges with source citation':', not the full one-second series'}.`);
   });
-  copyButton.addEventListener("click",async()=>{if(!result)return;try{const inputs=spec.map(p=>`${p.label}: ${result.params[p.name]} ${p.unit}`);await navigator.clipboard.writeText(["One-second published simulation",...inputs,...result.summary.gases.map(g=>`${g.label}: ${fmt(g.end)} ${g.unit} (end of window; ${g.settled?"stable tail":"not settled"})`)].join("\n"));setStatus("Summary copied to clipboard.");}catch{setStatus("Clipboard unavailable. Use Download CSV instead.");}});
+  copyButton.addEventListener("click",async()=>{if(!result)return;try{const inputs=spec.map(p=>`${p.label}: ${result.params[p.name]} ${p.unit}`);const text=result.kind==='reference'?[`${commodityUI.selected().name} · reference air rates, not package gases`,commodityUI.selected().note,`Duration: ${result.params.Test_days} days`,commodityUI.sourceLink().href].join('\n'):["One-second published avocado simulation",...inputs,...result.summary.gases.map(g=>`${g.label}: ${fmt(g.end)} ${g.unit} (end of window; ${g.settled?"stable tail":"not settled"})`),'Source: https://doi.org/10.1016/j.postharvbio.2023.112734'].join("\n");await navigator.clipboard.writeText(text);setStatus("Summary copied to clipboard.");}catch{setStatus("Clipboard unavailable. Use Download CSV instead.");}});
   const resize=()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(result)render();},100);};
   const observer=window.ResizeObserver?new ResizeObserver(resize):null;
   if(observer)observer.observe(region);else window.addEventListener("resize",resize);

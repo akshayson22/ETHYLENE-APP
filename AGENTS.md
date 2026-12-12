@@ -3,7 +3,7 @@
 - Preserve the published ethylene, oxygen, carbon-dioxide, perforation, respiration, scavenger, and time-step equations unless explicitly requested.
 - Variable temperature is an explicitly requested scenario extension: keep Python
   and worker interpolation/coefficient evaluation aligned per second,
-  <=151 points, 0–30 °C, 1–10 intervals/day, no persisted inputs. Constant profiles
+  <=151 points, 0–30 °C, arbitrary change times, no persisted inputs. Constant profiles
   must reproduce scalar results. Reference-air rate comparisons must be labelled
   separately from actual simulated package rates. Test pointer and keyboard edits.
 - The web UI explicitly requests shape-preserving cubic interpolation (PCHIP).
@@ -32,9 +32,15 @@
   extrema, cancel stale work, and disable exports for changed inputs.
 - Use only the app-owned static blue/green avocado SVG and private presentation. Do not introduce
   institutional names/logos, external trackers/fonts, backend polling or storage.
-- Variable temperature is the default, with a flat initial profile. Preserve
+- One always-freeform profile starts flat at 5 °C; no mode/density selector. Preserve
   balanced, spaced controls and optional sliders, normal scrolling under text zoom,
   and the identical non-animated mark in the header and favicon.
+- `static/commodities.json` is the versioned 20-commodity evidence contract.
+  Only avocado has package kinetics. Other commodities use linked air-rate ranges,
+  bounded interpolation and missing-data gaps; never transplant avocado kinetics,
+  RQ, density or scavenger coefficients. Preserve censored/missing ethylene as
+  unavailable, not zero. No source images/PDF mirrors or external requests.
+  Run `node tools/test-commodity-rates.cjs` and commodity browser acceptance.
 - Update Plots must run directly: no email prompt, acknowledgement requirement,
   email validation or privacy-database writer. Keep regression tests for direct
   POSTs and absent gate markup. Do not remove scientific validation or rate limits.

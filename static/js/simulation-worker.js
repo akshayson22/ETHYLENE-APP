@@ -5,6 +5,7 @@ let profileInterpolation;
 if(typeof module!=='undefined')profileInterpolation=require('./temperature-interpolation.js');
 else {const helper=new URL('temperature-interpolation.js',self.location.href);helper.search=self.location.search;importScripts(helper.href);profileInterpolation=self.TemperatureInterpolation;}
 function validateParameters(params, spec) {
+  if(params.Commodity!==undefined&&params.Commodity!=='avocado')throw new Error('Package simulation is avocado-only. Use the reference-rate explorer for other commodities.');
   if(!['linear','smooth'].includes(params.TemperatureInterpolation===undefined?'linear':params.TemperatureInterpolation))throw new Error('Unsupported temperature interpolation.');
   for (const field of spec) {
     const value = params[field.name];
