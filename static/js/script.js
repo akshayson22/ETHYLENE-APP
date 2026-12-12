@@ -15,8 +15,11 @@ document.addEventListener("DOMContentLoaded", () => {
     csvButton.disabled=copyButton.disabled=true;setStatus(message);
   }
   const temperatureEditor=window.createTemperatureEditor(form,queue);
-  const commodityUI=window.createCommodityUI(form,queue);
-  function params() {const values=Object.fromEntries(spec.map(p=>[p.name,Number(form.elements[p.name].value)]));values.Commodity=commodityUI.selected().id;const profile=temperatureEditor.values();if(profile){values.TemperatureProfile=profile;values.TemperatureInterpolation='smooth';}return values;}
+  const modelUI=window.createModelUI(form,queue);
+  const commodityUI=window.createCommodityUI(form,()=>{modelUI.setCommodity(commodityUI.selected().id);queue();});
+  modelUI.setCommodity(commodityUI.selected().id);
+  function params() {const values=Object.fromEntries(spec.map(p=>[p.name,Number(form.elements[p.name].value)]));values.Commodity=commodityUI.selected().id;Object.assign(values,modelUI.collect());const profile=temperatureEditor.values();if(profile){values.TemperatureProfile=profile;values.TemperatureInterpolation='smooth';}return values;}
+  function engineeringControls(){if(!modelUI.isModel())return;const show=modelUI.collect().ScenarioMode==='exploratory';for(const name of ['Perforationdiamicron','NumberofPerfo']){const field=form.elements[name].closest('.parameter-field');field.hidden=!show;field.querySelectorAll('input,button').forEach(node=>{node.disabled=!show;});}}
   function syncSlider(field) {
     const input=form.elements[field.name],slider=form.querySelector(`[data-slider="${field.name}"]`),value=Number(input.value);
     if(input.value!=="" && Number.isFinite(value)) {
@@ -24,6 +27,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
   function queue() {
+    engineeringControls();
     invalidate(auto.checked?"Inputs changed. Updating…":"Inputs changed. Select Update Plots.");
     if(auto.checked) timer=setTimeout(run,350);
   }
@@ -49,8 +53,8 @@ document.addEventListener("DOMContentLoaded", () => {
       region.setAttribute("aria-busy","false");
       if(event.data.error){setStatus(event.data.error);return;}
       result=event.data.result;region.classList.remove("is-stale");render();
-      csvButton.disabled=copyButton.disabled=false;
-      setStatus(`Updated · ${fmt(result.compute_ms,0)} ms model time · ${result.summary.steps.toLocaleString()} one-second steps · on your device`);
+      csvButton.disabled=copyButton.disabled=result.valid===false;
+      setStatus(`${result.valid===false?'Incomplete':'Updated'} · ${fmt(result.compute_ms,0)} ms model time · ${result.kind==='rates'?'bounded rate samples':`${result.summary.steps.toLocaleString()} one-second steps`} · on your device`);
     };
     worker.onerror=()=>{if(id===generation)unavailable();};
     worker.postMessage({id,params:params(),spec});
@@ -98,6 +102,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function render() {
     region.dataset.hasResult="true";
+    if(result.kind==='rates'||result.kind==='package'){modelUI.render(result);return;}
     if(result.kind==='reference'){commodityUI.render(result);return;}
     drawChart(document.querySelector("#chartOxygen"),["oxygen","co2"],"Simulated oxygen and carbon dioxide");
     drawChart(document.querySelector("#chartEthylene"),["ethylene"],"Simulated ethylene");
@@ -147,29 +152,32 @@ document.addEventListener("DOMContentLoaded", () => {
     if(event.submitter?.name==="reset") {
       invalidate("Inputs cleared. Enter your package settings or load the example.");spec.forEach(p=>{form.elements[p.name].value="";});
       temperatureEditor.reset();document.querySelector('#productionRates').replaceChildren();document.querySelector('#referenceResults').replaceChildren();
+      modelUI.reset();commodityUI.reset();document.querySelector('#modelResults').replaceChildren();
       for(const id of ["chartOxygen","chartEthylene","metricsRegion","diagnosticsRegion"])document.querySelector(`#${id}`).replaceChildren();
       region.classList.remove("is-stale");delete region.dataset.hasResult;return;
     }
     invalidate("Updating…");run();
   });
   auto.addEventListener("change",()=>{if(auto.checked)queue();else{clearTimeout(timer);if(worker)invalidate("Auto update paused. Select Update Plots when ready.");}});
-  function example() {invalidate("Loading illustrative example…");spec.forEach(p=>{form.elements[p.name].value=p.default;syncSlider(p);});commodityUI.reset();temperatureEditor.reset();if(auto.checked)run();}
+  function example() {invalidate("Loading illustrative example…");spec.forEach(p=>{form.elements[p.name].value=p.default;syncSlider(p);});commodityUI.reset();modelUI.reset();temperatureEditor.reset();if(auto.checked)run();}
   document.querySelector("#loadExample").addEventListener("click",example);
   csvButton.addEventListener("click",()=>{
     if(!result)return;
     const temperatureCurve=result.params.TemperatureProfile?window.TemperatureInterpolation.prepare(result.params.TemperatureProfile,result.params.TemperatureInterpolation??'linear'):null;
     function temperatureAt(day){return temperatureCurve?temperatureCurve.at(day):result.params.StorageTemperature;}
-    const text=result.kind==='reference'?`# ${commodityUI.selected().name}; reference air rates; ${commodityUI.sourceLink().href}\n# CO2: mL/kg/h; C2H4: uL/kg/h; blanks: unavailable; ranges are not confidence intervals\ntime_days,temperature_c,co2_low,co2_high,ethylene_low,ethylene_high\n`+result.rows.map(row=>row.map(value=>value??'').join(',')).join('\n'):"time_days,oxygen_percent,co2_percent,ethylene_ppm,temperature_c\n"+result.rows.map(row=>[...row,temperatureAt(row[0])].join(",")).join("\n");
-    const url=URL.createObjectURL(new Blob([text],{type:"text/csv;charset=utf-8"}));const a=el("a");a.href=url;a.download=result.kind==='reference'?`${result.commodityId}-reference-air-rates.csv`:"ethylene-sampled-results.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-    setStatus(`Downloaded ${result.rows.length} sampled rows${result.kind==='reference'?' · reference ranges with source citation':', not the full one-second series'}.`);
+    const text=result.kind==='rates'||result.kind==='package'?modelUI.csv(result):result.kind==='reference'?`# ${result.metadata.name}; reference air rates; ${result.metadata.source}\n# CO2: mL/kg/h; C2H4: uL/kg/h; blanks: unavailable; ranges are not confidence intervals\ntime_days,temperature_c,co2_low,co2_high,ethylene_low,ethylene_high\n`+result.rows.map(row=>row.map(value=>value??'').join(',')).join('\n'):"time_days,oxygen_percent,co2_percent,ethylene_ppm,temperature_c\n"+result.rows.map(row=>[...row,temperatureAt(row[0])].join(",")).join("\n");
+    const url=URL.createObjectURL(new Blob([text],{type:"text/csv;charset=utf-8"}));const a=el("a");a.href=url;a.download=result.model?`${result.model.id}-${result.kind}.csv`:result.kind==='reference'?`${result.commodityId}-reference-air-rates.csv`:"ethylene-sampled-results.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    setStatus(`Downloaded ${result.rows.length} sampled rows${result.model?' · model, units, validity and source metadata included':result.kind==='reference'?' · reference ranges with source citation':', not the full one-second series'}.`);
   });
-  copyButton.addEventListener("click",async()=>{if(!result)return;try{const inputs=spec.map(p=>`${p.label}: ${result.params[p.name]} ${p.unit}`);const text=result.kind==='reference'?[`${commodityUI.selected().name} · reference air rates, not package gases`,commodityUI.selected().note,`Duration: ${result.params.Test_days} days`,commodityUI.sourceLink().href].join('\n'):["One-second published avocado simulation",...inputs,...result.summary.gases.map(g=>`${g.label}: ${fmt(g.end)} ${g.unit} (end of window; ${g.settled?"stable tail":"not settled"})`),'Source: https://doi.org/10.1016/j.postharvbio.2023.112734'].join("\n");await navigator.clipboard.writeText(text);setStatus("Summary copied to clipboard.");}catch{setStatus("Clipboard unavailable. Use Download CSV instead.");}});
+  copyButton.addEventListener("click",async()=>{if(!result)return;try{const inputs=spec.map(p=>`${p.label}: ${result.params[p.name]} ${p.unit}`);const text=result.kind==='rates'||result.kind==='package'?modelUI.copy(result):result.kind==='reference'?[`${result.metadata.name} · reference air rates, not package gases`,result.metadata.note,`Duration: ${result.params.Test_days} days`,result.metadata.source].join('\n'):["One-second published avocado simulation",...inputs,...result.summary.gases.map(g=>`${g.label}: ${fmt(g.end)} ${g.unit} (end of window; ${g.settled?"stable tail":"not settled"})`),'Source: https://doi.org/10.1016/j.postharvbio.2023.112734'].join("\n");await navigator.clipboard.writeText(text);setStatus("Summary copied to clipboard.");}catch{setStatus("Clipboard unavailable. Use Download CSV instead.");}});
   const resize=()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(result)render();},100);};
   const observer=window.ResizeObserver?new ResizeObserver(resize):null;
   if(observer)observer.observe(region);else window.addEventListener("resize",resize);
   window.addEventListener("pagehide",()=>{worker?.terminate();worker=null;clearTimeout(timer);clearTimeout(resizeTimer);observer?.disconnect();region.setAttribute("aria-busy","false");});
   window.addEventListener("pageshow",event=>{if(event.persisted){observer?.observe(region);if(auto.checked && !result)queue();}});
   temperatureEditor.restore();
+  const serverModel=document.querySelector('#serverModelResult');
+  if(serverModel){result=JSON.parse(serverModel.textContent);modelUI.restore(result.params);engineeringControls();render();csvButton.disabled=copyButton.disabled=!result.valid;}
   if(window.Worker) {
     if(spec.every(p=>form.elements[p.name].value==="")) example();else queue();
   } else {auto.checked=false;auto.disabled=true;setStatus("Local workers are unavailable. Update Plots uses the server fallback.");}

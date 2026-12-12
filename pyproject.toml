@@ -1,6 +1,6 @@
 [tool.coverage.run]
 branch = true
-source = ["app", "calculations", "presentation"]
+source = ["app", "calculations", "presentation", "commodity_models", "published_models", "package_balance"]
 
 [tool.coverage.report]
 fail_under = 77

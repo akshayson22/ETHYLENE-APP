@@ -111,7 +111,8 @@ def run_simulation(params):
     Returns a dict with arrays for plotting and any extra info.
     """
     if params.get("Commodity", "avocado") != "avocado":
-        raise ValueError("Package kinetics are avocado-specific; use published air-rate references for other commodities.")
+        from commodity_models import simulate_case
+        return simulate_case(params)
     # Unpack params
     Wp = float(params["Wp"])  # kg
     StorageTemperature = float(params["StorageTemperature"])  # °C

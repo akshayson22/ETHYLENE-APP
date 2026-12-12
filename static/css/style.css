@@ -1274,6 +1274,24 @@ svg {
 .reference-table { overflow: auto; margin: 20px 0; max-height: 420px; }
 .reference-table summary { cursor: pointer; min-height: 44px; }
 .reference-table th, .reference-table td { padding: 8px; white-space: nowrap; border-bottom: 1px solid #dde6ec; text-align: left; font-size: .8rem; }
+.model-controls { padding: 22px; }
+.model-input-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin-top: 16px; }
+.model-control { min-width: 0; }
+.model-control label { display: block; margin-bottom: 8px; font-size: .85rem; font-weight: 650; }
+.model-control input, .model-control select { width: 100%; min-height: 44px; padding: 10px 12px; font: inherit; color: var(--ink); background: white; border: 1px solid #c8d6e0; border-radius: 8px; box-sizing: border-box; }
+.model-package-fields { grid-column: 1/-1; }
+.model-package-note { background: var(--soft); border-radius: 8px; padding: 14px; font-size: .85rem; }
+.model-acknowledgement { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; }
+.model-acknowledgement input { flex: 0 0 20px; width: 20px; height: 20px; margin-top: 3px; }
+.model-rate-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin: 20px 0; }
+.model-rate-grid .metric-value { font-size: clamp(22px,2vw,32px); }
+.model-metadata { font-size: .9rem; overflow-wrap: anywhere; }
+.model-citation { display: inline-block; font-size: .85rem; overflow-wrap: anywhere; color: var(--blue); }
+.model-chart svg { width: 100%; display: block; }
+.model-chart-table { overflow: auto; margin: 20px 0; max-height: 420px; }
+.model-chart-table summary { cursor: pointer; min-height: 44px; }
+.model-chart-table th, .model-chart-table td { padding: 8px; white-space: nowrap; border-bottom: 1px solid #dde6ec; font-size: .8rem; text-align: left; }
+@media(max-width:640px) { .model-input-grid,.model-rate-grid { grid-template-columns: minmax(0,1fr); } .model-controls { padding: 18px; } }
 .brand-lockup { display: flex; align-items: center; gap: 16px; min-width: 0; }
 @media (max-width: 620px) { .brand-lockup { width: 100%; gap: 8px; } }
 @media (min-width: 621px) { .workspace-heading { margin-bottom: 16px; } .workspace-heading h1 { font-size: 1.65rem; } .workspace-heading > div > p:last-child { font-size: .83rem; } }

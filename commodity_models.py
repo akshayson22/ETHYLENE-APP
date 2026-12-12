@@ -1,0 +1,301 @@
+"""Whitelisted scientific rates and bounded exploratory packages; no data writes."""
+import copy
+import json
+import math
+from pathlib import Path
+
+from package_balance import step
+from published_models import evaluate_published
+
+ROOT = Path(__file__).parent
+REGISTRY = json.loads((ROOT / "static/commodity-models.json").read_text(encoding="utf-8"))
+CATALOG = json.loads((ROOT / "static/commodities.json").read_text(encoding="utf-8"))
+DATA = {item["id"]: item for item in CATALOG["commodities"]}
+
+
+def model_for(commodity):
+    if not isinstance(commodity, str) or commodity not in REGISTRY["models"]:
+        raise ValueError("Unknown commodity identifier.")
+    return REGISTRY["models"][commodity]
+
+
+def finite(value, name):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError(f"{name} must be finite.")
+    return value
+
+
+def bounded_rate(rows, temperature):
+    if not rows or temperature < rows[0][0] or temperature > rows[-1][0]:
+        raise ValueError("Temperature is outside the finite published rate evidence.")
+    for row in rows:
+        if abs(row[0] - temperature) < 1e-9:
+            return row[1:]
+    for a, b in zip(rows, rows[1:]):
+        if a[0] < temperature < b[0]:
+            fraction = (temperature - a[0]) / (b[0] - a[0])
+            return [a[i] + fraction * (b[i] - a[i]) for i in (1, 2)]
+    raise ValueError("No compatible finite rate evidence.")
+
+
+def evaluate_rate(commodity, temperature, *, oxygen=0.209, co2=0.0004,
+                  rq=None, rq_provenance=None, stage=None, density=None,
+                  elapsed_h=0, experimental=False):
+    """Return app-unit rates without claiming a common source gas-volume state."""
+    model = model_for(commodity)
+    if not isinstance(experimental, bool):
+        raise ValueError("Experimental permission must be an explicit boolean.")
+    family = model["family"]
+    for value, name in ((temperature, "Temperature"), (oxygen, "Oxygen"), (co2, "CO₂"), (elapsed_h, "Elapsed hours")):
+        finite(value, name)
+    if oxygen < 0 or co2 < 0 or oxygen + co2 > 1 or elapsed_h < 0:
+        raise ValueError("Gas fractions and elapsed time are invalid.")
+    if family in ("reference", "legacy"):
+        raise ValueError("Use the reference explorer or original avocado solver for this commodity.")
+    if not model["temperature"][0] <= temperature <= model["temperature"][1]:
+        raise ValueError(f"Supported temperature: {model['temperature'][0]}–{model['temperature'][1]} °C.")
+    in_air = 0.20 <= oxygen <= 0.21 and 0 <= co2 <= 0.001
+    if family == "range":
+        if not in_air:
+            raise ValueError("Air-reference rates do not establish modified-atmosphere behavior; case stopped at the air-domain boundary.")
+        rq_was_provided = rq is not None
+        rq = 1.0 if rq is None else rq
+        if finite(rq, "RQ") <= 0:
+            raise ValueError("RQ must be positive.")
+        if rq_provenance is None:
+            rq_provenance = "user-defined" if rq_was_provided else "assumed"
+        if rq_provenance not in ("assumed", "user-defined"):
+            raise ValueError("Range-model RQ provenance must be assumed or user-defined.")
+        if rq_provenance == "assumed" and rq != 1.0:
+            raise ValueError("The assumed range-model RQ is fixed at 1.0; label entered values user-defined.")
+        carbon = bounded_rate(DATA[commodity]["respiration"], temperature)
+        ethylene = bounded_rate(DATA[commodity]["ethylene"], temperature)
+        bounds = {"o2": [value / rq for value in carbon], "co2": carbon, "ethylene": ethylene}
+        rates = {key: sum(values) / 2 for key, values in bounds.items()}
+        rq_status = rq_provenance
+    else:
+        if family == "pear_static":
+            if not in_air:
+                raise ValueError("Conference pear static evaluation is restricted to nominal air.")
+            if stage == "harvest" and abs(temperature - 18) > 1e-8:
+                raise ValueError("Harvest-stage pear ethylene is supported at 18 °C in air only.")
+        elif not in_air:
+            if not experimental:
+                raise ValueError("Alternate-gas predictions require an explicitly acknowledged exploratory scenario.")
+            if not (model["screening_o2"][0] <= oxygen <= model["screening_o2"][1]
+                    and model["screening_co2"][0] <= co2 <= model["screening_co2"][1]):
+                raise ValueError("Exploratory gas-screening boundary reached; these limits are not published calibration endpoints.")
+        if elapsed_h > model.get("max_package_hours", math.inf) + 1e-9:
+            raise ValueError(f"Elapsed time exceeds the {model['max_package_hours']:g}-hour rate-study window; shorten the journey. No physiological aging model is available.")
+        rates = evaluate_published(model, temperature, oxygen, co2, stage, density)
+        bounds = {key: [value, value] for key, value in rates.items()}
+        rq = rates["co2"] / rates["o2"] if rates["o2"] > 0 else None
+        rq_status = "calculated" if rq is not None else "unavailable"
+    if any(not math.isfinite(value) or value < 0 for value in rates.values()):
+        raise ValueError("Nonphysical gas rate; no result substituted.")
+    return {**rates, "rq": rq, "rq_status": rq_status, "bounds": bounds}
+
+
+def validate_case(params):
+    if any(key in params for key in ("ModelCoefficients", "Registry", "Capability", "package_model")):
+        raise ValueError("Scientific coefficients and capabilities are server-owned.")
+    model = model_for(params.get("Commodity"))
+    if model["family"] in ("legacy", "reference"):
+        raise ValueError("This is not an enabled complete-rate model.")
+    mode = params.get("ScenarioMode", "rates")
+    if mode not in ("rates", "exploratory"):
+        raise ValueError("Unknown scenario mode.")
+    if not 0 < finite(params.get("Wp"), "Produce mass") <= 6:
+        raise ValueError("Produce mass must be positive and at most 6 kg.")
+    if not 1 / 86400 <= finite(params.get("Test_days"), "Duration") <= 15:
+        raise ValueError("Duration must be between one second and 15 days.")
+    if not 0 <= finite(params.get("StorageTemperature"), "Temperature") <= 30:
+        raise ValueError("The freeform scenario supports 0–30 °C.")
+    if "ModelId" in params and params["ModelId"] != params["Commodity"]:
+        raise ValueError("Model ID cannot override the selected commodity.")
+    # Validate context even if every profile temperature later proves unsupported.
+    oxygen, carbon = params.get("OxygenFraction", 0.209), params.get("CO2Fraction", 0.0004)
+    finite(oxygen, "Oxygen"); finite(carbon, "CO₂")
+    if oxygen < 0 or carbon < 0 or oxygen + carbon > 1:
+        raise ValueError("Invalid gas fractions.")
+    if model["family"] == "range":
+        rq = finite(params.get("RQ", 1), "RQ")
+        if rq <= 0:
+            raise ValueError("RQ must be positive.")
+        provenance = params.get("RQProvenance", "user-defined" if "RQ" in params else "assumed")
+        if provenance not in ("assumed", "user-defined"):
+            raise ValueError("Range-model RQ provenance must be assumed or user-defined.")
+        if provenance == "assumed" and rq != 1:
+            raise ValueError("The assumed range-model RQ is fixed at 1.0; label entered values user-defined.")
+    if model["family"] == "pear_static":
+        if params.get("Stage") not in model["params"]["stages"]:
+            raise ValueError("Select the published pear storage stage.")
+        if finite(params.get("Density"), "Measured tissue density") <= 0:
+            raise ValueError("Measured tissue density is required in kg/m³.")
+    if mode == "exploratory":
+        if model["package"] != "exploratory" or params.get("EngineeringAcknowledged") is not True:
+            raise ValueError("Acknowledge the exploratory engineering assumptions before running a package scenario.")
+        if not 0.1 <= finite(params.get("FreeHeadspaceL"), "Free headspace") <= 10000:
+            raise ValueError("Enter measured free headspace from 0.1 to 10000 L; no fruit density is assumed.")
+        if params.get("mryan", 0) != 0:
+            raise ValueError("Scavenger calibration is not established for new commodity scenarios.")
+        diameter = finite(params.get("Perforationdiamicron"), "Perforation diameter")
+        count = finite(params.get("NumberofPerfo"), "Perforations")
+        if not 0 <= diameter <= 900 or not 0 <= count <= 200 or int(count) != count:
+            raise ValueError("Invalid perforation geometry.")
+    from calculations import validate_temperature_profile
+    validate_temperature_profile(params)
+    return model
+
+
+def simulate_case(params):
+    """Constant-memory one-second package solver; <=1200 sampled output rows."""
+    model = validate_case(params)
+    profile = params.get("TemperatureProfile") or [{"day": 0, "temperature": params["StorageTemperature"]}, {"day": params["Test_days"], "temperature": params["StorageTemperature"]}]
+    # Prepare a scalar interpolation closure once, avoiding per-step NumPy arrays.
+    from calculations import temperature_slopes
+    knots = [point["day"] for point in profile]
+    slopes = temperature_slopes(profile).tolist() if params.get("TemperatureInterpolation") == "smooth" else None
+    position = 0
+
+    def temperature_at(day):
+        nonlocal position
+        while position < len(profile) - 2 and knots[position + 1] < day:
+            position += 1
+        a, b = profile[position], profile[position + 1]
+        fraction = min(1, max(0, (day - a["day"]) / (b["day"] - a["day"])))
+        if slopes is None:
+            return a["temperature"] + fraction * (b["temperature"] - a["temperature"])
+        square, cube = fraction * fraction, fraction * fraction * fraction
+        width = b["day"] - a["day"]
+        value = ((2*cube-3*square+1)*a["temperature"] + (cube-2*square+fraction)*width*slopes[position]
+                 + (-2*cube+3*square)*b["temperature"] + (cube-square)*width*slopes[position+1])
+        return min(max(a["temperature"], b["temperature"]), max(min(a["temperature"], b["temperature"]), value))
+
+    package = params.get("ScenarioMode", "rates") == "exploratory"
+    steps = math.floor(params["Test_days"] * 86400)
+    sample_count = min(1000, steps + 1)
+    indices = sorted({math.floor(i * steps / (sample_count - 1)) for i in range(sample_count)})
+    if not package:
+        indices = sorted(set(indices) | {point["day"] * 86400 for point in profile})
+    state = {"o2": params.get("OxygenFraction", 0.209), "co2": params.get("CO2Fraction", 0.0004), "ethylene": 0.0}
+    rows, rate_rows, warnings = [], [], set()
+    valid, stopped_at, sample = True, None, 0
+    minimum, maximum, auc, previous = [math.inf]*3, [-math.inf]*3, [0.0]*3, None
+    extrema = {}
+    last_rates = None
+
+    rq_value = params.get("RQ", 1)
+    rq_provenance = params.get("RQProvenance", "user-defined" if "RQ" in params else "assumed")
+
+    def evaluate(day, temperature):
+        return evaluate_rate(params["Commodity"], temperature, oxygen=state["o2"], co2=state["co2"],
+                             rq=rq_value, rq_provenance=rq_provenance,
+                             stage=params.get("Stage"), density=params.get("Density"),
+                             elapsed_h=day * 24, experimental=package)
+
+    def capture(day, temperature, rates, error=None):
+        row = [day, state["o2"]*100, state["co2"]*100, state["ethylene"]] if package else [day, *(rates[key] if rates else None for key in ("o2", "co2", "ethylene"))]
+        detail = {"day": day, "temperature": temperature, **(rates or {"o2": None, "co2": None, "ethylene": None, "rq": None, "rq_status": "unavailable", "bounds": {}}), "status": "invalid" if error else "valid", "reason": error or ""}
+        return row, detail
+
+    # Rates are sampled directly. Packages integrate every second; never increase dt.
+    loop_indices = range(steps + 1) if package else indices
+    for index in loop_indices:
+        day = index / 86400
+        temperature = temperature_at(day)
+        error = None
+        try:
+            current_rates = evaluate(day, temperature)
+        except ValueError as exc:
+            error, current_rates, valid = str(exc), None, False
+            warnings.add(error)
+            if package:
+                stopped_at = day
+        row, detail = capture(day, temperature, current_rates, error)
+        if not package or index == indices[sample] or error:
+            rows.append(row); rate_rows.append(detail)
+            sample = min(sample + 1, len(indices) - 1)
+        if error and package:
+            break
+        if package:
+            values = row[1:]
+            for column, value in enumerate(values):
+                if value < minimum[column]: minimum[column], extrema[(column, "min")] = value, (row, detail)
+                if value > maximum[column]: maximum[column], extrema[(column, "max")] = value, (row, detail)
+                if previous is not None: auc[column] += (previous[column] + value) / 7200
+            previous, last_rates = values, current_rates
+            if index < steps:
+                try:
+                    next_state = step(state, current_rates, params["Wp"], params["FreeHeadspaceL"], temperature,
+                                      params["Perforationdiamicron"], params["NumberofPerfo"])
+                    # Check gas validity before accepting the next state; no clipping or anoxic continuation.
+                    evaluate_rate(params["Commodity"], temperature, oxygen=next_state["o2"], co2=next_state["co2"], rq=rq_value, rq_provenance=rq_provenance, stage=params.get("Stage"), density=params.get("Density"), elapsed_h=(index+1)/3600, experimental=True)
+                    state = next_state
+                except ValueError as exc:
+                    valid, stopped_at = False, (index + 1) / 86400
+                    warnings.add(str(exc))
+                    if rows[-1][0] != day: rows.append(row); rate_rows.append(detail)
+                    break
+    if package:
+        merged = {row[0]: (row, detail) for row, detail in zip(rows, rate_rows)}
+        for row, detail in extrema.values(): merged[row[0]] = (row, detail)
+        rows, rate_rows = map(list, zip(*sorted(merged.values(), key=lambda pair: pair[0][0])))
+    metadata = copy.deepcopy(model)
+    metadata.update(id=params["Commodity"], version=REGISTRY["version"], name=DATA[params["Commodity"]]["name"])
+    if model["family"] == "range":
+        metadata["limitations"] = "Lower/upper source ranges are not replicates or confidence intervals. Point curves are exploratory range midpoints. RQ=1 is assumed unless edited; derived O₂ is not measured. No ripening or aging kinetics; no modified-atmosphere evidence."
+        metadata["native_units"] = "CO₂ mL/kg/h; ethylene µL/kg/h; O₂ derived on an equivalent gas-volume basis using explicit RQ."
+    if package:
+        metadata["package_balance_basis"] = copy.deepcopy(REGISTRY["package_balance_basis"])
+        metadata["engineering"] = (REGISTRY["package_balance_basis"]["notice"]
+                                    + " Scavenger is disabled; source-package validation is not claimed.")
+    return {"kind": "package" if package else "rates", "valid": valid, "model": metadata, "params": copy.deepcopy(params),
+            "rows": rows, "rate_rows": rate_rows, "warnings": sorted(warnings), "stopped_at": stopped_at,
+            "summary": {"steps": steps if not package or valid else math.floor(stopped_at*86400), "end_rates": last_rates,
+                        "minimum": [value if math.isfinite(value) else None for value in minimum] if package else None,
+                        "maximum": [value if math.isfinite(value) else None for value in maximum] if package else None, "auc_hours": auc if package else None}}
+
+
+def parse_case(values):
+    """HTTP adapter; numeric JSON/worker validation remains independently enforced."""
+    commodity = values.get("Commodity")
+    model_for(commodity)
+    params = {"Commodity": commodity, "ScenarioMode": values.get("ScenarioMode", "rates")}
+    for key in ("ModelCoefficients", "Registry", "Capability", "package_model", "ModelId"):
+        if key in values:
+            params[key] = values[key]
+    defaults = {"Perforationdiamicron": 0, "NumberofPerfo": 0, "mryan": 0, "OxygenFraction": 0.209, "CO2Fraction": 0.0004}
+    for key in ("Wp", "StorageTemperature", "Test_days", *defaults, "RQ", "Density", "FreeHeadspaceL"):
+        raw = values.get(key, defaults.get(key))
+        if raw is not None and raw != "":
+            try:
+                params[key] = float(raw)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"Invalid {key}.") from exc
+    if model_for(commodity)["family"] == "range":
+        supplied_provenance = values.get("RQProvenance")
+        if supplied_provenance in (None, ""):
+            supplied_provenance = "user-defined" if "RQ" in values and values["RQ"] not in (None, "") else "assumed"
+        if not isinstance(supplied_provenance, str):
+            raise ValueError("Invalid RQ provenance.")
+        params["RQProvenance"] = supplied_provenance
+    if "Stage" in values:
+        params["Stage"] = values["Stage"]
+    raw_ack = values.get("EngineeringAcknowledged", False)
+    if raw_ack not in (True, False, "true", "false", "on", "1", "0", ""):
+        raise ValueError("Invalid engineering acknowledgement.")
+    params["EngineeringAcknowledged"] = raw_ack in (True, "true", "on", "1")
+    raw_profile = values.get("TemperatureProfile")
+    if raw_profile is not None and raw_profile != "":
+        if isinstance(raw_profile, str):
+            if len(raw_profile) > 20000:
+                raise ValueError("Temperature profile is too large.")
+            try:
+                raw_profile = json.loads(raw_profile)
+            except json.JSONDecodeError as exc:
+                raise ValueError("Invalid temperature profile.") from exc
+        params["TemperatureProfile"] = raw_profile
+    params["TemperatureInterpolation"] = values.get("TemperatureInterpolation", "linear")
+    validate_case(params)
+    return params

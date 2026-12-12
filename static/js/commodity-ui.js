@@ -2,6 +2,7 @@
 "use strict";
 window.createCommodityUI=function(form,onChange) {
   const catalog=JSON.parse(document.querySelector('#commodityConfig').textContent);
+  const registry=JSON.parse(document.querySelector('#modelRegistry').textContent);
   const select=document.querySelector('#commoditySelect'),icon=document.querySelector('#commodityIcon');
   const reference=document.querySelector('#referenceResults'),avocado=document.querySelector('#avocadoResults');
   const citations=document.querySelector('#sourceReferences'),rates=window.CommodityRates;
@@ -10,22 +11,22 @@ window.createCommodityUI=function(form,onChange) {
   const fmt=value=>value.toLocaleString(undefined,{maximumFractionDigits:3});
   const selected=()=>catalog.commodities.find(item=>item.id===select.value)||catalog.commodities[0];
   function link(text,url) {const node=el('a',text);node.href=url;node.target='_blank';node.rel='noopener noreferrer';return node;}
-  function sourceLink(item=selected()){return link('Visit original data · UC Davis',catalog.source_base+item.source);}
+  function sourceLink(item=selected()){return link(item.source_url?'Visit original scientific source':'Visit original data · UC Davis',item.source_url||catalog.source_base+item.source);}
   function setMode() {
-    const item=selected(),isReference=!item.package_model;
+    const item=selected(),model=registry.models[item.id],isReference=model.family==='reference',isLegacy=model.family==='legacy';
     icon.textContent=item.icon;icon.classList.remove('commodity-motion');void icon.offsetWidth;icon.classList.add('commodity-motion');
-    document.querySelector('#commodityDescription').textContent=isReference?'Published air-rate ranges · package kinetics not available':'Avocado package model + published air-rate references';
+    document.querySelector('#commodityDescription').textContent=isReference?'Reference evidence · complete model unavailable':isLegacy?'Original avocado package model':`${model.status} · ${model.scope}`;
     for(const name of ['Perforationdiamicron','NumberofPerfo','mryan','Vl']) {
-      const field=form.elements[name].closest('.parameter-field');field.hidden=isReference;
-      field.querySelectorAll('input,button').forEach(node=>{node.disabled=isReference;});
+      const field=form.elements[name].closest('.parameter-field');field.hidden=!isLegacy;
+      field.querySelectorAll('input,button').forEach(node=>{node.disabled=!isLegacy;});
     }
-    avocado.hidden=isReference;reference.hidden=!isReference;
-    document.querySelector('.research-badge').textContent=isReference?'Published rate references':'Published avocado model';
-    document.querySelector('#resultStepLabel').textContent=isReference?'Air-rate reference explorer':'One-second model step';
+    avocado.hidden=!isLegacy;reference.hidden=!isReference;document.querySelector('#modelResults').hidden=isLegacy||isReference;
+    document.querySelector('.research-badge').textContent=isReference?'Reference evidence':isLegacy?'Original avocado model':'Commodity-specific model';
+    document.querySelector('#resultStepLabel').textContent=isReference?'Air-rate reference explorer':isLegacy?'One-second model step':'Rates / exploratory engineering';
     citations.replaceChildren(el('h3','Sources & calculation basis'));
     citations.append(el('p',`${item.name}: ${item.note}`),sourceLink(item));
     if(item.package_model)citations.append(el('p','Package calculations: Sonawane et al., Postharvest Biology and Technology 209 (2024), 112734. CO₂ uses the existing RQ of 0.85.'),link('Visit original model article',catalog.model_source),document.createTextNode(' · '),link('Open published article PDF',catalog.model_pdf));
-    citations.append(el('p','Other commodities show reference air-rate ranges, not O₂/CO₂/C₂H₄ package concentrations. Temperature interpolation is linear between published rate ranges; temperature itself follows the smooth edited profile. No extrapolation, oxygen-response fitting, ripening model or assumed RQ is applied. Missing rates remain unavailable. Ranges are biological reference ranges, not confidence intervals.','metric-note'));
+    citations.append(el('p',isLegacy||isReference?'Reference tables show air-rate ranges, not package concentrations. Missing rates remain unavailable; ranges are not confidence intervals. See each model’s scope before drawing conclusions.':`Selected model: ${model.scope}. ${model.limitations||'Bounded reference-range interpolation; O₂ is derived using explicit aerobic RQ. Point curves are exploratory range midpoints, not measured observations.'}`,'metric-note'));
     citations.append(el('p',`Reference review: ${catalog.reviewed_on}. Original pages contain cultivar, maturity and handling context. Publisher material remains with its authors; use original links for permitted downloads. No source photographs or PDFs are hosted here.`,'metric-note'));
     const details=el('details'),summary=el('summary','Reference temperature points & units');details.append(summary);
     for(const kind of ['respiration','ethylene'])details.append(el('p',`${kind==='respiration'?'CO₂':'C₂H₄'} (${catalog.units[kind]}): ${(item[kind]||[]).map(row=>`${row[0]} °C: ${row[1]}–${row[2]}`).join('; ')||'No finite temperature series used; see note above.'}`,'metric-note'));
@@ -67,8 +68,8 @@ window.createCommodityUI=function(form,onChange) {
     const body=el('tbody');for(const row of result.rows.filter((_,i)=>i%Math.max(1,Math.floor(result.rows.length/50))===0||i===result.rows.length-1)){const tr=el('tr');row.forEach(value=>tr.append(el('td',value===null?'Unavailable':fmt(value))));body.append(tr);}table.append(body);details.append(summary,table);reference.append(details);
   }
   select.addEventListener('change',()=>{setMode();onChange();});setMode();
-  return {selected,isReference:()=>!selected().package_model,render,
-    calculate(params){return {kind:'reference',commodityId:selected().id,params,rows:rates.profile(selected(),params,window.TemperatureInterpolation)};},
+  return {selected,isReference:()=>registry.models[selected().id].family==='reference',render,
+    calculate(params){return {kind:'reference',commodityId:selected().id,metadata:{name:selected().name,note:selected().note,source:sourceLink().href,version:catalog.version},params:structuredClone(params),rows:rates.profile(selected(),params,window.TemperatureInterpolation)};},
     sourceLink,
     reset(){comparisonTemperatures.clear();select.value='avocado';setMode();}};
 };

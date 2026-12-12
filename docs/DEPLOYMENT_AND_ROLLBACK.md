@@ -1,68 +1,75 @@
 # Deployment and rollback
 
-The 20-commodity reference explorer adds two JS assets and `static/commodities.json`;
-existing static COPY covers them. The default is avocado at 5 °C. Mode/density
-selectors are removed; flat/freeform profiles share the same editor. Run existing
-browser tests, freeform acceptance, `node tools/test-commodity-rates.cjs`, and
-`node tools/commodity_acceptance.cjs <url>`. Other commodities must never run the
-avocado solver, even through server fallback or a forged worker request. Verify
-source links, range units, unsupported-temperature gaps, safe exports and reduced
-motion. See `docs/COMMODITY_EVIDENCE.md`; no database/dependency/service changes.
-
-Freeform editing adds `static/js/profile-editing.js` (pure state edits, no runtime
-dependency). Existing static COPY covers it. Verify arbitrary-time insertion,
-XY dragging/crossing, exact hours, endpoint protection, undo/redo, capacity,
-duration recovery, touch cancellation and original browser regressions. All
-model/ingestion/API contracts and one-second equations remain unchanged.
-
-Smooth profiles add `static/js/temperature-interpolation.js`, shared by editor,
-worker (release-versioned importScripts) and CSV. Existing static COPY covers it;
-no new runtime dependency/module COPY is required. Verify helper loading, cubic
-plot path, typed/slider synchronization, cumulative hours, invalid drafts,
-fractional-duration resampling, no-overshoot and Python/browser parity. Legacy
-requests without the optional interpolation mode remain linear.
-
-Point-navigation acceptance covers numbering, elapsed time, fractional final
-days, endpoint disabling, selection clamping and zero worker requests on purely
-selecting a point. Numbering remains independent of interpolation. No scientific
-gas equations, schema, runtime dependencies or shared services are changed.
-
-The static-brand/balanced-input release uses `static/img/simulator-mark.svg` for
-both header and favicon. Animated template, pause UI, generated PNG derivatives
-and animation CSS are removed. Verify mark loading, optional sliders, 44 px
-controls, normal page scrolling and responsive panel layout. No scientific
-recurrence or dependency changes; existing static/template COPY is sufficient.
-
-Temperature profiles require `static/js/temperature-profile.js` alongside the
-worker and script; all static files are already copied by the isolated image.
-Validate scalar/variable parity, 151-point bounds, pointer/keyboard/touch editor,
-independent rate selectors, duration resampling and fallback profile validation.
-
-`main` is the only release branch. GitHub Actions are intentionally not used.
-The active deployment is on DigiFruit's private VM at
+`main` is this application's only release branch; GitHub Actions are intentionally
+not used. Active URL:
 `https://digifruitconsole.com/researchapplications/ethyleneprediction/`.
-PACK_PAGE `vm/ethylene/README.md` owns its paths, port, resource limits, deployment
-timer, Nginx configuration and rollback. Do not copy any Console/Supabase/Brevo
-credentials into this app. No database or email storage is enabled there.
+Only DigiFruit's private VM is in scope. Never restart retired ATB services/routes.
+PACK_PAGE `vm/ethylene/README.md` owns routing, containers, ports, timer, deployment
+lock, resource limits and rollback commands.
 
-The runtime image must copy `presentation.py` alongside `app.py`/`calculations.py`
-and the complete static directory (worker, shared parameter JSON and own SVG).
-Install the updated PACK Dockerfile before promoting this application revision.
-Automatic browser updates compute locally; only explicit server fallback POSTs
-use the bounded Gunicorn worker. Static URLs carry the release SHA; only matching
-release-versioned assets receive immutable caching. Pages/results remain no-store.
+## Required image contents
 
-Before release, run compilation, Ruff, all tests and coverage, dependency audit, and desktop/mobile smoke checks. Confirm no email log, credential, generated plot, or cache is tracked. Record the current VM SHA.
+Explicitly copy `app.py`, `calculations.py`, `presentation.py`,
+**`commodity_models.py`, `published_models.py` and `package_balance.py`**, plus
+complete `static/` and `templates/` directories. Install the matching PACK
+Dockerfile before promoting this SHA. An outdated explicit COPY list may build
+but fail runtime imports.
 
-The private deployment uses `APP_BASE_PATH=/researchapplications/ethyleneprediction`,
-`PRIVACY_STORAGE_MODE=disabled`, hash-locked dependencies and a release-SHA image.
-Only the ethylene container is replaced. Verify GET, static assets, POST simulation,
-reset, desktop/mobile layout and matching local/public health SHA. Simulations run
-directly without email or acknowledgement. The legacy storage environment flag
-is harmless compatibility configuration; the application contains no database
-writer or email-collection path, even if an old environment enables that flag.
+Static assets include both evidence registries, JS scientific counterparts,
+worker, parameter JSON, editors and own SVG. Numerical coefficients come from
+the shared registry. Never include the source archive, publication PDFs, SQLite
+database or private evidence directory. Existing hash-locks remain authoritative.
 
-On failure, the PACK deployer restores the previous container image, without
-resetting source history or restarting unrelated workloads. Record the previous
-image before promotion. The ATB service and routes are retired; legacy files under
-`deploy/atb/` are historical references, not instructions to re-enable ATB hosting.
+## Pre-release gates
+
+1. Record worktree state and reviewed application SHA; preserve unrelated edits.
+   Review scientific/API/privacy/performance/deployment effects explicitly.
+2. Run compilation, Ruff, full pytest branch coverage (existing minimum 77%),
+   dependency audit, unchanged original scientific fixtures and route contracts.
+   Check new scientific-module coverage separately against its 90% target.
+3. Run published/manual anchors, dispatcher tests and Python/JS parity. Test all
+   enabled families, RQ, density/stage requirements, nulls, study-time gaps,
+   package stopping and forged capabilities. No test establishes biological
+   validation, fitted replicates or cross-validation from source ranges.
+4. Run `npm run test:editor`, `npm run test:browser`,
+   `node tools/test-commodity-rates.cjs`, freeform and commodity browser acceptance
+   against the candidate. Verify mobile/tablet, keyboard, reduced motion, sources,
+   export units, stale-result cancellation and no clipping.
+5. Check default avocado at 5 °C and unchanged legacy requests; verify all 28 scope
+   choices and their actual capabilities. New models never inherit avocado
+   kinetics/density. Test acknowledgement, unavailable controls and stopping.
+6. Confirm no secrets, user inputs, email logs, generated plots or caches are
+   tracked; no collection, database writer, analytics, polling or new external
+   service was added. Check full-duration runtime and bounded sample budgets.
+
+These are required gates, not a claim that a release passed. Record commands,
+results, limitations and the tested SHA in release evidence.
+
+## Controlled deployment
+
+Use the existing PACK ethylene-only deployer/timer/lock, not broad Compose
+recreation. Preserve previous image/configuration. Record unrelated service
+container IDs/start times and health. Do not prune images, reset history or
+restart Console, ingestion, prediction, gateway, fish or other services.
+
+Keep `APP_BASE_PATH=/researchapplications/ethyleneprediction` and
+`PRIVACY_STORAGE_MODE=disabled`. No Console/Supabase/Brevo credentials are needed.
+The legacy storage flag cannot enable a removed database/email writer. Browser
+automatic updates compute locally in a worker; only explicit server fallback
+POSTs use bounded Gunicorn workers. Preserve one-second integration, 15-day/
+151-point limits and bounded samples. Rate-only paths need not integrate packages.
+
+Compare local Git, remote Git, image/container and public health SHA. Check GET/
+base-path routing, versioned static assets, explicit POST fallback, default legacy
+output, representative new rates and a short acknowledged scenario, reference-
+only refusal, exports and responsive UI. Only matching release-versioned static
+assets receive immutable caching; pages/results remain no-store. Recheck
+unrelated health/start times. Do not announce success before observing it.
+
+## Rollback
+
+On health, import, scientific-contract or budget failure, restore the recorded
+previous ethylene image with the isolated rollback mechanism. Verify public SHA,
+routes and unrelated health. Preserve evidence and diagnose before retrying.
+Never bypass a failed science/domain guard through extrapolation or weakened
+limits. Historical `deploy/atb/` files are references, not deployment instructions.

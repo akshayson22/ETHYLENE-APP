@@ -1,7 +1,7 @@
 /* Constant-memory implementation of the published one-second recurrences.
    No adaptive time step, approximation of the model, network or retained data. */
 "use strict";
-let profileInterpolation;
+let profileInterpolation, modelLoader;
 if(typeof module!=='undefined')profileInterpolation=require('./temperature-interpolation.js');
 else {const helper=new URL('temperature-interpolation.js',self.location.href);helper.search=self.location.search;importScripts(helper.href);profileInterpolation=self.TemperatureInterpolation;}
 function validateParameters(params, spec) {
@@ -41,6 +41,10 @@ function temperatureCoefficients(temperature,diameter,perforations) {
   return [ko,ke,to,3*to,te,decay];
 }
 function simulate(params, spec) {
+  if(params.Commodity!==undefined&&params.Commodity!=='avocado') {
+    if(typeof module!=='undefined')return require('./commodity-models.js').simulate(params);
+    return self.CommodityModels.simulate(params);
+  }
   validateParameters(params, spec);
   const {Wp,StorageTemperature,Perforationdiamicron,NumberofPerfo,mryan,Vl,Test_days} = params;
   const dt=1/3600, steps=Math.floor((Test_days*24)/dt);
@@ -125,8 +129,19 @@ function simulate(params, spec) {
       scavenger:{active:mryan>0,capacity,remaining:mryan<=0?capacity:didExhaust?0:capacity-removed,exhausted_day:didExhaust?(firstCross+1)*dt/24:null}}
   };
 }
-if(typeof self!=="undefined") self.onmessage=event=>{
-  try {const started=performance.now();const result=simulate(event.data.params,event.data.spec);result.compute_ms=performance.now()-started;self.postMessage({id:event.data.id,result});}
+if(typeof self!=="undefined") self.onmessage=async event=>{
+  try {
+    if(event.data.params.Commodity&&event.data.params.Commodity!=='avocado') {
+      if(!modelLoader)modelLoader=(async()=>{
+        const local=name=>{const url=new URL(name,self.location.href);url.search=self.location.search;return url.href;};
+        importScripts(...['profile-editing.js','published-models.js','package-balance.js','commodity-models.js'].map(local));
+        const responses=await Promise.all(['../commodity-models.json','../commodities.json'].map(name=>fetch(local(name),{credentials:'same-origin'})));
+        if(responses.some(response=>!response.ok))throw Error('Release model data could not be loaded. Reload the page.');
+        const [registry,catalog]=await Promise.all(responses.map(response=>response.json()));self.CommodityModels.configure(registry,catalog);
+      })();
+      await modelLoader;
+    }
+    const started=performance.now();const result=simulate(event.data.params,event.data.spec);result.compute_ms=performance.now()-started;self.postMessage({id:event.data.id,result});}
   catch(error) {self.postMessage({id:event.data.id,error:error.message});}
 };
 if(typeof module!=="undefined") module.exports={simulate,validateParameters,productionRates};

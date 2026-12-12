@@ -13,6 +13,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from calculations import run_simulation
 from presentation import PARAMETERS, parse_parameters, summarize
+from commodity_models import REGISTRY
 
 COMMODITIES = json.loads((Path(__file__).parent / "static/commodities.json").read_text(encoding="utf-8"))
 
@@ -29,7 +30,7 @@ app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
 
 @app.context_processor
 def simulation_controls():
-    return {"parameters": PARAMETERS, "commodity_catalog": COMMODITIES, "asset_version": release_sha()}
+    return {"parameters": PARAMETERS, "commodity_catalog": COMMODITIES, "model_registry": REGISTRY, "asset_version": release_sha()}
 
 
 def release_sha():
@@ -135,6 +136,7 @@ def index():
     plot2_b64 = None
     extra_info = {}
     summary = None
+    model_result = None
 
     if request.method == "POST":
         # Reset action
@@ -154,6 +156,9 @@ def index():
             fields["TemperatureProfile"] = request.form.get("TemperatureProfile", "").strip()
             fields["TemperatureInterpolation"] = request.form.get("TemperatureInterpolation", "linear").strip()
             fields["Commodity"] = request.form.get("Commodity", "avocado").strip()
+            for name in ("ScenarioMode", "OxygenFraction", "CO2Fraction", "RQ", "Stage", "Density", "FreeHeadspaceL", "EngineeringAcknowledged", "ModelId", "ModelCoefficients", "Registry", "Capability", "package_model"):
+                if name in request.form:
+                    fields[name] = request.form.get(name, "").strip()
 
             # Convert to floats (validation will happen in run_simulation too)
             params = parse_parameters(fields)
@@ -162,16 +167,18 @@ def index():
             errors = result.get("errors", [])
 
             if not errors:
-                summary = summarize(result, params)
+                model_result = result if result.get("kind") in ("rates", "package") else None
+                summary = None if model_result else summarize(result, params)
+                plotted = list(zip(*result["rows"])) if model_result else None
                 # Plot 1: O2 + CO2
                 fig1 = plt.figure(figsize=(6, 4))
                 ax1 = fig1.add_subplot(111)
-                ax1.plot(result["TimesInDays"], result["Oxy_pct"], label="Predicted O₂")
-                ax1.plot(result["TimesInDays"], result["CO2_pct"], label="Predicted CO₂")
-                ax1.set_ylim(0, 24)
-                ax1.set_xlim(0, result["xlim_days"])
+                ax1.plot(plotted[0] if model_result else result["TimesInDays"], plotted[1] if model_result else result["Oxy_pct"], label="Predicted O₂")
+                ax1.plot(plotted[0] if model_result else result["TimesInDays"], plotted[2] if model_result else result["CO2_pct"], label="Predicted CO₂")
+                if not model_result: ax1.set_ylim(0, 24)
+                ax1.set_xlim(0, params["Test_days"])
                 ax1.set_xlabel("Time, days")
-                ax1.set_ylabel("O₂ and CO₂, %")
+                ax1.set_ylabel("O₂ / CO₂, mL/kg/h" if model_result and result["kind"] == "rates" else "O₂ and CO₂, %")
                 ax1.legend(loc="upper right")
                 ax1.set_facecolor("#DFF6FF")
                 fig1.tight_layout()
@@ -180,11 +187,11 @@ def index():
                 # Plot 2: Ethylene
                 fig2 = plt.figure(figsize=(6, 4))
                 ax3 = fig2.add_subplot(111)
-                ax3.plot(result["TimesInDays"], result["FinalEthy_ppm"], label="Predicted C₂H₄")
-                ax3.set_ylim(0, 5)
-                ax3.set_xlim(0, result["xlim_days"])
+                ax3.plot(plotted[0] if model_result else result["TimesInDays"], plotted[3] if model_result else result["FinalEthy_ppm"], label="Predicted C₂H₄")
+                if not model_result: ax3.set_ylim(0, 5)
+                ax3.set_xlim(0, params["Test_days"])
                 ax3.set_xlabel("Time, days")
-                ax3.set_ylabel("C₂H₄, ppm")
+                ax3.set_ylabel("C₂H₄, µL/kg/h" if model_result and result["kind"] == "rates" else "C₂H₄, ppm")
                 ax3.legend(loc="upper right")
                 ax3.set_facecolor("#DFF6FF")
                 fig2.tight_layout()
@@ -204,6 +211,7 @@ def index():
         plot2_b64=plot2_b64,
         extra_info=extra_info,
         summary=summary,
+        model_result=model_result,
     )
 
 

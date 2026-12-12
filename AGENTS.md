@@ -32,15 +32,29 @@
   extrema, cancel stale work, and disable exports for changed inputs.
 - Use only the app-owned static blue/green avocado SVG and private presentation. Do not introduce
   institutional names/logos, external trackers/fonts, backend polling or storage.
-- One always-freeform profile starts flat at 5 °C; no mode/density selector. Preserve
+- One always-freeform profile starts flat at 5 °C; no obsolete temperature-mode or starter-density selector. Preserve
   balanced, spaced controls and optional sliders, normal scrolling under text zoom,
   and the identical non-animated mark in the header and favicon.
-- `static/commodities.json` is the versioned 20-commodity evidence contract.
-  Only avocado has package kinetics. Other commodities use linked air-rate ranges,
-  bounded interpolation and missing-data gaps; never transplant avocado kinetics,
-  RQ, density or scavenger coefficients. Preserve censored/missing ethylene as
-  unavailable, not zero. No source images/PDF mirrors or external requests.
-  Run `node tools/test-commodity-rates.cjs` and commodity browser acceptance.
+- The owner-authorized multi-commodity extension uses two versioned contracts:
+  `static/commodities.json` for reference facts and `static/commodity-models.json`
+  as the single coefficient/capability source for Python and JS. Preserve all 28
+  scope choices: legacy avocado, two published MMU rate models, one static pear
+  model, ten bounded range models and fourteen reference-only choices. Shared
+  cultivar groups are not independent biological validations.
+- Never transplant avocado kinetics, RQ, density or scavenger coefficients to
+  another commodity. Keep its original solver and legacy requests unchanged.
+  New packages are explicitly acknowledged engineering scenarios, not a transfer
+  of the original package validation. Require measured free headspace, reject
+  scavenging, enforce temperature/gas/study-time limits and stop without clamping
+  at unsupported states. Range-derived oxygen requires an explicit RQ assumption.
+  Conference pear requires measured tissue density and a named storage stage;
+  it is air-only, rate-only and not the paper's full dynamic model.
+- Missing/censored evidence and unsupported conditions stay unavailable, never
+  zero or fitted replicates. No archive/PDF mirrors or runtime source requests.
+  Keep source units, gas basis and caveats visible; read `docs/MODEL_SCIENCE.md`
+  and `docs/ARCHIVE_SCREENING.md`. Run original regressions plus published-kernel,
+  dispatcher, JS parity, range and browser acceptance checks. New runtime Python
+  modules must be included in PACK's isolated image before deployment.
 - Update Plots must run directly: no email prompt, acknowledgement requirement,
   email validation or privacy-database writer. Keep regression tests for direct
   POSTs and absent gate markup. Do not remove scientific validation or rate limits.

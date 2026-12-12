@@ -1,71 +1,95 @@
 # Commodity evidence and model boundaries
 
-Reviewed 12 December 2026. `static/commodities.json` version 2026-12-12.1 is the
-single reference catalog, injected into the page once. No external API or image
-request is made when selecting a commodity. Icons use local system emoji with a
-brief CSS animation, disabled by reduced-motion preference. The header/favicon
-remain the static app-owned mark. No visitor or simulation storage is introduced.
+Reviewed 12 December 2026. Preserve 28 commodity/cultivar/stage choices, not 28
+independently validated species models. Shared cultivar groups and peach/nectarine
+are explicitly shared evidence. Avocado remains the default.
 
-## Two explicit capabilities
+## Evidence contracts and capabilities
 
-- **Avocado package model**: existing Sonawane et al. (2024), *Postharvest Biology
-  and Technology* 209, 112734, [article](https://doi.org/10.1016/j.postharvbio.2023.112734),
-  [published PDF](https://d-nb.info/135339462X/34). Existing oxygen-dependent
-  kinetics, RQ 0.85, headspace, transmission and scavenger equations are unchanged.
-- **20-commodity reference catalog**: UC Davis institutional Produce Facts, original
-  links stored per item. These are physiological **air-rate ranges**, not complete
-  package kinetic parameter sets. The additional 19 commodities expose reference
-  CO₂/ethylene rates and temperature-journey envelopes, not invented package gas
-  concentrations, oxygen uptake, equilibrium or scavenger effects. API/worker
-  guards reject non-avocado package calculations. Research to obtain and verify
-  full commodity kinetic sets remains necessary before enabling that capability.
+`static/commodities.json` contains reference ranges, caveats and original links.
+`static/commodity-models.json` is the authoritative coefficient, domain and
+capability registry for Python and JS. Selection loads no remote API, article,
+image or database. Supplied archives and private evidence paths are not published.
+Sources are linked below results; no publication PDF or source photograph is
+mirrored. Local illustrations respect reduced-motion preferences.
 
-Catalog: avocado, Red Delicious apple, Cavendish banana, mango, papaya, pineapple,
-unripe kiwifruit, Bartlett pear, peach/nectarine, plum, strawberry, orange,
-mandarin, grape clusters, broccoli heads, topped carrot, cucumber, bell pepper,
-mature-green tomato and romaine lettuce heads. These cultivar/stage labels matter.
+- Original avocado package model: Sonawane publication, existing RQ=0.85,
+  one-second recurrence, headspace, transmission and scavenging unchanged.
+- Two published complete-rate kernels: Cavendish banana and Quimba feijoa,
+  independently parameterized O₂/CO₂ and ethylene kinetics.
+- One corrected static Conference-pear rate model: explicit storage stage and
+  measured tissue density, nominal air only; no dynamic aging or package solver.
+- Ten bounded range scenarios: two apple scopes, two pear scopes, fig, mango,
+  papaya, peach/nectarine, plum and tomato. O₂ is derived using an explicitly
+  assumed/user-entered RQ, not measured. An untouched RQ control means the 1.0
+  assumption; editing it marks the value user-defined even if it remains 1.0.
+- Fourteen reference-only choices with insufficient finite joint gas evidence.
+  Available source facts remain useful without inventing a complete model.
 
-## Derived reference calculations
+The [28-row coverage matrix](MODEL_SCIENCE.md) owns scopes, sources and limits.
+The [archive audit](ARCHIVE_SCREENING.md) records all 44 screened labels, missing
+evidence and transcription issues. Generated predictions are not observations.
 
-Units: CO₂ mL kg⁻¹ h⁻¹; C₂H₄ µL kg⁻¹ h⁻¹. Batch rates multiply by entered kg.
-Each source row contains temperature, lower and upper range. Intermediate
-temperatures interpolate the lower/upper limits separately, linearly. This is a
-documented numerical interpolation, not a fitted Arrhenius law or a confidence
-interval. Never extrapolate, force monotonicity or use a midpoint as truth.
-Temperature itself follows the existing smooth profile. Reference plots cover
-the full duration, include every user knot and <=1151 samples. Missing rates or
-temperatures outside source coverage are null and appear as real gaps. No total
-gas inventory or cumulative amount is claimed from incomplete coverage.
+## Rates, units and assumptions
 
-Single-temperature ethylene evidence is available only at that temperature;
-pepper's range is explicitly a 10–20 °C band. Censored inequalities (avocado,
-pineapple, orange, carrot, broccoli), unavailable strawberry markup and absent
-numeric ethylene tables are not converted to zero/exact values. Kiwi ripe and
-unripe states are not blended. Peach/plum censored 0 °C ethylene rows are excluded
-from finite interpolation. Grape respiration includes stems. Reference details,
-units, caveats, original links and review version remain visible below results.
+Displayed rates use mL O₂/CO₂ kg⁻¹ h⁻¹ and µL C₂H₄ kg⁻¹ h⁻¹. Banana/feijoa
+retain the publications' native gas-volume basis, converting cm³/kg/day by
+1/24 for respiratory gases and 1000/24 for ethylene. Their mole-fraction inputs
+must not be confused with percentage numbers or partial pressures.
 
-## Sources and reuse
+Pear starts with tissue-volume molar rates. Measured density converts to per-kg;
+ideal-gas volumes are reported at 0 °C and 101.325 kPa. This does not imply all
+sources used that same reference pressure/temperature. Pear's published static
+O₂/CO₂ balance excludes the archive's extra ethylene sink/source. Harvest ethylene
+is supported at 18 °C in air only; other named stages are separate scopes, not
+a time series.
 
-Primary source: [UC Davis Produce Facts](https://postharvest.ucdavis.edu/produce-facts-sheets).
-Each item links its exact institutional fact sheet, not a search page. The app
-contains selected numeric facts and independently written context, not source
-photos, logos, prose or mirrored PDFs. The publisher's pages state restrictions
-on commercial reuse and retain their copyrights. Linking or this engineering
-review does not establish a commercial republication licence or endorsement;
-obtain publisher permission before broader commercial reuse of its material.
-Do not automatically download/rehost articles. Use original-source download links.
+Range models interpolate lower and upper source bounds separately and linearly
+within joint finite temperature coverage. Their midpoint is an illustrative
+scenario value, not a measured best estimate, fit, confidence interval or
+replicate. Default RQ=1 is assumed; an explicitly entered RQ is user-defined,
+including when the entered number is 1.0. User RQ changes derived oxygen
+bounds to CO₂ bounds/RQ. No Arrhenius fitting, synthetic replication,
+cross-validation or AICc claim is made from these ranges.
 
-## Extension and acceptance
+Censored inequalities, single-temperature observations, unavailable ethylene and
+out-of-domain samples remain unavailable rather than zero. No extrapolation,
+monotonicity enforcement or fabricated equilibrium is permitted. Rate-study
+observation windows also apply to banana/feijoa time profiles: beyond 28.8/72 h,
+respectively, outputs become gaps even if temperature remains supported.
 
-Adding a catalog entry cannot enable a package solver: `package_model` is a UI
-capability only and both scientific entry points remain avocado-only. A new full
-model needs separate reviewed coefficients, cultivar/stage, RQ/oxygen dependence,
-headspace and validation ranges, scientific fixtures and Python/worker parity.
-Do not weaken the guard to reuse the existing avocado model.
+## Exploratory package scenarios
 
-Tests cover all 20 items/source knots, finite/missing values, interpolation bounds,
-single-temperature and inequality handling, endpoint coverage, sample budget,
-batch-rate scaling, forged non-avocado calls, responsive selection/export and
-zero additional simulation POSTs. Default temperature is 5 °C. Temperature-mode
-and starter-density controls are removed; Add/Undo/Redo have separate regressions.
+Twelve non-avocado scopes permit a separately labelled engineering scenario:
+two published MMU kernels and ten range models. This combines rates with adopted
+perforation transport; it does not reproduce or validate source package studies.
+The shared registry discloses its volume convention: rates are treated as
+volumes at the current simulated temperature and assumed 101.325 kPa. The source
+references are not harmonized to a universal gas-volume state; this is an
+exploratory engineering assumption, not a standardized-volume conversion.
+Require measured free headspace (0.1–10,000 L), strict acknowledgement and zero
+scavenger. Never substitute avocado density, RQ or scavenger coefficients.
+Original avocado calculations retain their original path.
+
+Range models stop outside nominal air (O₂ 20–21%, CO₂ 0–0.1%); do not hold an air
+rate constant into anoxia. Banana/feijoa exploratory screening is O₂ 3–21%, CO₂
+0–10%: declared operator safeguards, not independently verified calibration
+endpoints. Temperature and study-time restrictions still apply. Stop before
+accepting an unsupported next state, report why and do not auto-clamp or invent
+the remainder. Pear never enters package integration.
+
+## Reuse and acceptance
+
+Institutional reference source: [UC Davis Produce Facts](https://postharvest.ucdavis.edu/produce-facts-sheets).
+Each item links its exact sheet. Selected numeric facts and independently written
+context do not grant rights to publisher photos, prose or PDFs. Commercial
+republication permission and institutional endorsement are not established by
+linking or this review; check source terms first.
+
+New evidence requires a reviewed scope, original source, units, temperature/gas/
+time bounds, whitelisted kernel, capability decision and fixtures. Adding a
+catalog entry cannot grant a capability or redirect a commodity to avocado.
+Required checks include unchanged golden fixtures, manual anchors, Python/JS
+parity, all range knots/intermediates, null gaps, density/stage/RQ guards, forged
+requests, bounded samples, source-bearing exports and browser acceptance.
+Record actual test/deployment outcomes in release evidence, not as biological proof.
