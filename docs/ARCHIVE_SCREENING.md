@@ -82,7 +82,7 @@ establish independent accuracy of a two-parameter temperature law.
    anoxia, tested gas/temperature combinations and storage histories cannot be
    blended into an unrestricted model. No full dynamic model is implied.
 5. **Guava ages are mismatched in simplified summaries.** The
-   [original Bron et al. paper](https://revistas.usp.br/sa/en/article/view/22100)
+   [original Bron et al. paper](https://www.scielo.br/j/sa/a/RzVXRhmGqgKtrZbPHXCjYGQ/?lang=en)
    measured dark-green Paluma at 12, 36, 84 and 156 h. Low-temperature ethylene
    summaries at 1/11 °C refer to 84 h and decrease afterwards; the 21 °C
    endpoint refers to 156 h. Do not fit one temperature curve by pretending
@@ -135,13 +135,13 @@ aging, gas inhibition or experimental package validation.
 | Fig | [UC Davis](https://postharvest.ucdavis.edu/produce-facts-sheets/fig): compatible multi-temperature air-rate ranges for respiration and ethylene. Bounded interpolation is supported, not new gas-dependent kinetics. |
 | Grape | [UC Davis](https://postharvest.ucdavis.edu/produce-facts-sheets/grape): cluster respiration includes stems; no complete ethylene curve. |
 | Green pepper | No matched complete-gas dataset in this archive; existing bell-pepper band reference remains distinct. |
-| Guava | Primary Paluma time/temperature evidence is incompatible with a mixed-age curve or a different-cultivar respiration model. Keep source evidence and limitations. |
+| Guava | Primary Paluma summaries are shown in the UI as reported native-unit observations; the app does not fit a mixed-age curve or transfer a different-cultivar model. |
 | Honeydew | [UC Davis](https://postharvest.ucdavis.edu/produce-facts-sheets/honeydew): ethylene differs by maturity class at one temperature; not multiple temperatures. |
 | Kale | No matched complete-gas dataset recovered. |
 | Kiwifruit | [UC Davis](https://postharvest.ucdavis.edu/produce-facts-sheets/kiwifruit): unripe low-temperature bound is censored; ripe and unripe states are not blended. |
 | Lettuce | Archive lacks complete-gas data; existing romaine whole-head references are preserved. |
 | Litchi | [UC Davis lychee](https://postharvest.ucdavis.edu/produce-facts-sheets/lychee): respiration ranges and single-temperature ethylene do not supply a complete temperature model. |
-| Mango | [UC Davis](https://postharvest.ucdavis.edu/produce-facts-sheets/mango): joint air-rate ranges permit bounded reference modelling with explicit RQ assumptions; do not merge unrelated primary-study maturity/cultivar scopes. |
+| Mango | The UI separately shows a two-anchor Arrhenius interpolation of green-mature initial O₂/CO₂ rates at 5/30 °C ([primary study](https://doi.org/10.1016/j.biosystemseng.2007.10.005)). It remains evidence-only; do not merge unrelated maturity/cultivar scopes or imply independent validation. Existing UC Davis ranges are unchanged. |
 | Mushroom | No matched complete-gas dataset in the archive. |
 | Nectarine | Shared [peach/nectarine source](https://postharvest.ucdavis.edu/produce-facts-sheets/peach), not a new independent dataset. |
 | Orange | [UC Davis](https://postharvest.ucdavis.edu/produce-facts-sheets/orange): ethylene is a censored bound, not an exact temperature curve. |
@@ -152,7 +152,7 @@ aging, gas inhibition or experimental package validation.
 | Pear | Bartlett, Anjou/Bosc/Comice extension data and Conference physiological study are separate scopes. Grouped-cultivar ranges are not three independent datasets. |
 | Persimmon | [Current source](https://postharvest.ucdavis.edu/produce-facts-sheets/persimmon) prints open ethylene bound at 0 °C and finite range only at 20 °C. Reference only; do not flip the inequality or assume two finite temperatures. |
 | Pineapple | [UC Davis](https://postharvest.ucdavis.edu/produce-facts-sheets/pineapple): ethylene is below a limit at one temperature. Reference only. |
-| Plum | Generic extension reference remains separate from Norwegian pooled cultivar ranges. Primary ethylene-unit ambiguity blocks promotion of the latter. |
+| Plum | UI separately shows pooled Norwegian O₂/CO₂ ranges with log-linear interpolation only from 2–6 °C. Generic extension reference remains unchanged; unresolved primary ethylene units block its use in a three-gas estimate. |
 | Pomegranate | [Whole-fruit source](https://postharvest.ucdavis.edu/produce-facts-sheets/pomegranate), updated November 2026: respiration ranges and censored ethylene; do not substitute a fresh-cut aril model. |
 | Raspberry | Shared bushberry extension reference and independent respiration/RQ leads do not supply matched multi-temperature ethylene in this archive. |
 | Red currant | No matched complete-gas dataset recovered. |
@@ -168,8 +168,10 @@ Its original 20 commodity choices and numeric values remain unchanged. The new
 total of 28 choices includes cultivar/study scopes, not 28 independent full gas
 models. Golden Delicious, grouped pear and fig have finite joint temperature
 tables. Persimmon/pomegranate preserve missing or censored ethylene. Guava has
-no fabricated joint-age curve. Feijoa/Conference availability is controlled by
-the separate verified model registry, not by a UI capability boolean.
+reported observations but no fabricated joint-age curve. Feijoa/Conference
+availability is controlled by the separate verified model registry, not by a
+UI capability boolean. Source-scoped research cards do not promote new package
+models or alter the selected model capability.
 
 Original tables linked above were checked directly for the new extension
 reference scopes. UC Davis material retains its publisher's rights and stated

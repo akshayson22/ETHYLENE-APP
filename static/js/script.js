@@ -102,6 +102,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function render() {
     region.dataset.hasResult="true";
+    commodityUI.renderEvidence(result.params);
     if(result.kind==='rates'||result.kind==='package'){modelUI.render(result);return;}
     if(result.kind==='reference'){commodityUI.render(result);return;}
     drawChart(document.querySelector("#chartOxygen"),["oxygen","co2"],"Simulated oxygen and carbon dioxide");

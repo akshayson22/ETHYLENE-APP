@@ -11,7 +11,7 @@ import subprocess
 
 import pytest
 
-from commodity_models import CATALOG, REGISTRY, evaluate_rate, model_for, simulate_case
+from commodity_models import CATALOG, REGISTRY, evaluate_rate, evaluate_research_evidence, model_for, simulate_case
 
 ROOT = Path(__file__).parent
 ENABLED = {key: model for key, model in REGISTRY["models"].items()
@@ -49,6 +49,21 @@ process.stdin.on('end',()=>{
 """
     process = subprocess.run(["node", "-e", code], input=json.dumps({"operation": operation, "cases": cases}),
                              text=True, encoding="utf-8", capture_output=True, check=True, cwd=ROOT, timeout=30)
+    return json.loads(process.stdout)
+
+
+def node_evidence_values(cases):
+    code = """
+const evidence=require('./static/js/commodity-evidence.js');
+const registry=require('./static/commodity-models.json');let source='';
+process.stdin.on('data',data=>source+=data);
+process.stdin.on('end',()=>{
+  const cases=JSON.parse(source);
+  console.log(JSON.stringify(cases.map(item=>evidence.evaluate(registry.models[item[0]],item[1]))));
+});
+"""
+    process = subprocess.run(["node", "-e", code], input=json.dumps(cases), text=True, encoding="utf-8",
+                             capture_output=True, check=True, cwd=ROOT, timeout=30)
     return json.loads(process.stdout)
 
 
@@ -312,6 +327,41 @@ def test_untrusted_extra_model_fields_do_not_change_scientific_registry():
     result = simulate_case(case)
     assert result["kind"] == "rates" and result["model"]["family"] == "range"
     assert result["model"]["source"] == model_for("apple")["source"]
+
+
+def test_additive_research_evidence_is_bounded_and_does_not_change_model_capabilities():
+    assert model_for("avocado")["family"] == "legacy"
+    assert model_for("mango")["family"] == "range" and model_for("mango")["package"] == "exploratory"
+    assert model_for("plum")["family"] == "range" and model_for("plum")["package"] == "exploratory"
+    assert model_for("guava")["family"] == "reference"
+
+    mango_low = evaluate_research_evidence("mango", 5)
+    mango_high = evaluate_research_evidence("mango", 30)
+    assert mango_low["estimates"] == {"o2": 14.5, "co2": 16.5, "ethylene": None}
+    assert mango_high["estimates"]["o2"] == pytest.approx(59.7)
+    assert mango_high["estimates"]["co2"] == pytest.approx(55)
+    assert evaluate_research_evidence("mango", 4.99)["estimates"] == {"o2": None, "co2": None, "ethylene": None}
+
+    plum_low = evaluate_research_evidence("plum", 2)
+    plum_high = evaluate_research_evidence("plum", 6)
+    assert plum_low["estimates"]["o2"] == [2.5, 4.8]
+    assert plum_low["estimates"]["co2"] == [2.6, 4.8]
+    assert plum_high["estimates"]["o2"] == [4.4, 8.0]
+    assert plum_high["estimates"]["co2"] == [4.0, pytest.approx(7.3)]
+    assert plum_high["estimates"]["ethylene"] is None
+    assert evaluate_research_evidence("plum", 6.01)["supported"] is False
+
+    guava = evaluate_research_evidence("guava", 11)
+    assert guava["supported"] is None
+    assert guava["estimates"] == {"o2": None, "co2": None, "ethylene": None}
+    assert [row["temperature_c"] for row in model_for("guava")["research_evidence"]["anchors"]] == [1, 11, 21]
+    assert model_for("guava")["research_evidence"]["anchors"][-1]["context"] == "Reported after 156 h."
+
+    cases = [("mango", temperature) for temperature in (4.99, 5, 15, 30, 30.01)]
+    cases += [("plum", temperature) for temperature in (1.99, 2, 4, 6, 6.01)]
+    cases += [("guava", temperature) for temperature in (1, 11, 21)]
+    for (commodity, temperature), javascript in zip(cases, node_evidence_values(cases)):
+        compare_numbers(javascript, evaluate_research_evidence(commodity, temperature))
 
 
 def test_invalid_rate_conditions_rejected_in_both_runtimes():

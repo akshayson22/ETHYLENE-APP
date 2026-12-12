@@ -42,6 +42,7 @@
       <section id="resultsRegion" aria-labelledby="resultsHeading" aria-busy="false">
         <div class="section-heading"><div><p class="eyebrow">YOUR RESULTS</p><h2 id="resultsHeading">See the whole story</h2></div><span id="resultStepLabel" class="status-chip">One-second model step</span></div>
         <div id="referenceResults" hidden></div>
+        <section id="researchEvidenceResults" class="card research-evidence" aria-label="Additional research evidence" hidden></section>
         <div id="modelResults" hidden>{% if model_result %}<h2>{{ model_result.model.scope }}</h2><p>{{ model_result.model.status }}</p>{% for warning in model_result.warnings %}<p class="warning-panel">{{ warning }}</p>{% endfor %}<p>{{ model_result.model.limitations }}</p><p><a href="{{ model_result.model.source }}" target="_blank" rel="noopener noreferrer">Original scientific source</a></p><img src="data:image/png;base64,{{ plot1_b64 }}" alt="Model O₂ and CO₂ result"><img src="data:image/png;base64,{{ plot2_b64 }}" alt="Model ethylene result">{% endif %}</div>
         <div id="avocadoResults">
         <div class="plots">

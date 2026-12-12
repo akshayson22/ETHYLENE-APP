@@ -1,6 +1,6 @@
 # Model science, coverage and operating limits
 
-Review date: 12 December 2026. Registry version: `2026-12-12.1`.
+Review date: 12 December 2026. Registry version: `2026-12-12.2`.
 `static/commodity-models.json` is the authoritative numerical/capability source;
 `static/commodities.json` supplies institutional reference ranges. This document
 explains decisions rather than introducing a second coefficient store.
@@ -51,7 +51,7 @@ user-defined even if the entered value is 1.0.
 | lettuce / romaine heads | [UC Davis facts](https://postharvest.ucdavis.edu/produce-facts-sheets/lettuce-romaine) | Not assigned | No complete joint curve | F; no precise ethylene curve |
 | persimmon | [UC Davis facts](https://postharvest.ucdavis.edu/produce-facts-sheets/persimmon) | Not assigned | No complete joint curve | F; censored 0 °C, finite 20 °C only |
 | pomegranate | [UC Davis facts](https://postharvest.ucdavis.edu/produce-facts-sheets/pomegranate) | Not assigned | No complete joint curve | F; censored ethylene upper bounds |
-| guava / Paluma | [Published time-dependent study](https://doi.org/10.1016/j.scienta.2013.02.029) | Not assigned | No matched complete curve | F; archive mixes 84 h and 156 h summaries |
+| guava / Paluma | [Bron et al. Paluma study](https://www.scielo.br/j/sa/a/RzVXRhmGqgKtrZbPHXCjYGQ/?lang=en) | Not assigned | No matched complete curve | F; report observations only; archive summaries mix measurement ages |
 
 The source links displayed by the application remain owned by the reference
 catalog. See [ARCHIVE_SCREENING.md](ARCHIVE_SCREENING.md) for all 44 archive
@@ -59,6 +59,24 @@ candidate labels, evidence hashes, excluded alternatives and unresolved units.
 In particular, the archive's Hass coefficients never replace the original
 avocado model, and the unverified Norwegian-plum ethylene basis never silently
 enters the generic UC Davis plum scope.
+
+## Additional research-evidence results
+
+The numerical-results area can show three source-scoped evidence cards. They are
+additive literature summaries, not new package capabilities: the existing
+avocado solver, generic commodity references, model-family dispatch and package
+equations are unchanged. Each card identifies its source, calculation and the
+single data gap preventing a complete model.
+
+| Selection | Visible evidence and calculation | Boundary / remaining data |
+|---|---|---|
+| Mango | Green-mature initial O₂ and CO₂ rates at 5 and 30 °C. A two-point Arrhenius interpolation is evaluated at the input temperature and shown in mL kg⁻¹ h⁻¹. | No extrapolation beyond 5–30 °C. Matched ethylene and independent time-course observations are needed for a complete three-gas model. [Source](https://doi.org/10.1016/j.biosystemseng.2007.10.005) |
+| Guava | Paluma CO₂ and ethylene reported summaries at 1, 11 and 21 °C, retained in mmol and µmol kg⁻¹ h⁻¹. No fitted curve or age correction is applied. | Time-matched O₂, CO₂ and ethylene observations are needed for a complete dynamic model. The 21 °C summary is at 156 h; low-temperature ethylene summaries are at 84 h. [Source](https://www.scielo.br/j/sa/a/RzVXRhmGqgKtrZbPHXCjYGQ/?lang=en) |
+| Plum | Norwegian-grown pooled O₂ and CO₂ ranges at 2 and 6 °C; each range bound is interpolated log-linearly only within that interval. | Ethylene values remain unused because the indexed unit is unresolved. Cultivar-matched time courses and a confirmed ethylene unit are needed for a complete three-gas model. This does not replace the generic UC Davis Plum model. [Source](https://doi.org/10.1016/j.scienta.2013.02.029) |
+
+These cards are labelled as additional research evidence, separate from package
+gas concentrations. Mango estimates exactly reproduce the two source anchors by
+construction; the two-point interpolation is not independent validation.
 
 ## Published kernels and gas-volume basis
 

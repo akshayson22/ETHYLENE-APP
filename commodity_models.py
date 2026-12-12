@@ -38,6 +38,52 @@ def bounded_rate(rows, temperature):
     raise ValueError("No compatible finite rate evidence.")
 
 
+def evaluate_research_evidence(commodity, temperature):
+    """Evaluate additive evidence-level estimates, separate from package models."""
+    model = model_for(commodity)
+    evidence = model.get("research_evidence")
+    if evidence is None:
+        return None
+    finite(temperature, "Temperature")
+    anchors = evidence.get("anchors")
+    if not isinstance(anchors, list) or len(anchors) < 2:
+        raise ValueError("Research evidence anchors are invalid.")
+    lower, upper = evidence.get("temperature_c", [None, None])
+    supported = None if evidence["kind"] == "reported_points" else (
+        isinstance(lower, (int, float)) and isinstance(upper, (int, float))
+        and upper > lower and lower <= temperature <= upper
+    )
+    result = {"kind": evidence["kind"], "temperature_c": temperature,
+              "supported": supported, "estimates": {"o2": None, "co2": None, "ethylene": None}}
+    if evidence["kind"] == "two_point_arrhenius" and supported:
+        first, last = anchors
+
+        def rate(gas):
+            t1, t2 = first["temperature_c"] + 273.15, last["temperature_c"] + 273.15
+            r1, r2 = first.get(gas), last.get(gas)
+            if not all(math.isfinite(value) for value in (t1, t2, r1, r2)) or t2 <= t1 or r1 <= 0 or r2 <= 0:
+                raise ValueError("Invalid Arrhenius anchors in research evidence.")
+            activation_energy = -REGISTRY["gas_constant_J_mol_K"] * math.log(r2 / r1) / (1 / t2 - 1 / t1)
+            current = temperature + 273.15
+            return r1 * math.exp(-activation_energy / REGISTRY["gas_constant_J_mol_K"] * (1 / current - 1 / t1))
+
+        result["estimates"] = {"o2": rate("o2"), "co2": rate("co2"), "ethylene": None}
+    elif evidence["kind"] == "log_linear_ranges" and supported:
+        first, last = anchors
+        fraction = (temperature - first["temperature_c"]) / (last["temperature_c"] - first["temperature_c"])
+
+        def interpolate_range(gas):
+            left, right = first[gas], last[gas]
+            if len(left) != 2 or len(right) != 2 or any(not math.isfinite(value) or value <= 0 for value in (*left, *right)):
+                raise ValueError("Invalid positive range anchors in research evidence.")
+            return [value * math.exp(fraction * math.log(right[index] / value)) for index, value in enumerate(left)]
+
+        result["estimates"] = {"o2": interpolate_range("o2"), "co2": interpolate_range("co2"), "ethylene": None}
+    elif evidence["kind"] not in ("reported_points", "two_point_arrhenius", "log_linear_ranges"):
+        raise ValueError("Unknown research evidence method.")
+    return result
+
+
 def evaluate_rate(commodity, temperature, *, oxygen=0.209, co2=0.0004,
                   rq=None, rq_provenance=None, stage=None, density=None,
                   elapsed_h=0, experimental=False):
