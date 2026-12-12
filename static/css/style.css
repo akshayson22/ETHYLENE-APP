@@ -1210,7 +1210,7 @@ svg {
 .temperature-point-controls > div { min-width: 0; }
 .temperature-point-picker > label, .temperature-point-value > label { display: block; margin-bottom: 8px; font-size: .85rem; }
 .temperature-point-navigation { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.temperature-point-navigation select { grid-column: 1 / -1; min-width: 0; max-width: 100%; text-overflow: ellipsis; }
+.temperature-point-navigation select { grid-column: 1 / -1; min-width: 0; max-width: 100%; text-overflow: ellipsis; font-size: 14px; }
 .temperature-point-navigation .btn { min-height: 44px; }
 .temperature-point-value input[type="range"] { display: block; width: 100%; margin: 12px 0; accent-color: var(--blue); }
 .temperature-point-value input[type="number"] { display: block; width: min(100%, 170px); min-height: 44px; padding: 8px 12px; border: 1px solid #c8d6e0; border-radius: 8px; background: white; color: var(--ink); font: inherit; }

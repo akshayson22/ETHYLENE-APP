@@ -160,6 +160,11 @@ never edits the profile, invalidates exports or sends a worker/server request.
 Times are rounded to the nearest second for display only, including fractional
 final days. Selection is clamped after duration/density changes. The guide and
 accessible point labels use the same information as the visible summary.
+The dropdown uses concise labels such as `3/6 · D2 00:00 · 48h`: point/total,
+elapsed whole day, time within that day, and cumulative time. Seconds appear
+when nonzero; cumulative units are hours, or minutes/seconds for short periods.
+The full decimal-day/clock/hour information remains in the summary, tooltip
+and accessible description. Short labels must fit at the supported mobile widths.
 
 Variable temperature is the default (initially flat at 8 °C). The balanced input
 panel uses a two-column grid with spaced labels, 44 px controls, short selectors

@@ -16,6 +16,8 @@
 - Temperature-point selection is local UI state only: show 1-based point/total,
   day and elapsed days/hh:mm:ss. Previous/Next must respect endpoint bounds,
   preserve readings and cause no recalculation or export invalidation.
+- Keep dropdown labels concise (point/total, whole day, clock, cumulative time);
+  retain full details in the visible summary, tooltip and accessible description.
 - Automatic updates run in `static/js/simulation-worker.js`, not repeated server
   requests. Keep its one-second equations and scavenger branch numerically aligned
   with `calculations.py`; cross-language parity tests are mandatory for changes.
