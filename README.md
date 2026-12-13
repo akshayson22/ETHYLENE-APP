@@ -19,16 +19,27 @@ There are 28 scope choices, not 28 independently validated species models:
   original kinetics, RQ=0.85, transport, scavenger and recurrence unchanged.
 - Published Cavendish-banana and Quimba-feijoa complete gas-rate models.
 - Corrected static Conference-pear model, requiring named storage stage and
-  measured tissue density; air-only and rate-only, not the full dynamic paper.
+  measured tissue density; its package balance is exploratory and does not use
+  the paper's full dynamic enzyme-state model.
 - Ten bounded institutional range models, with explicit assumed/user-defined RQ
   for derived oxygen uptake and illustrative midpoint scenarios.
 - Fourteen reference-only choices; incomplete/censored evidence is not fabricated.
 
-Twelve non-avocado scopes also permit an explicitly acknowledged exploratory
-package scenario with measured free headspace and no scavenger. Adopted package
-engineering does not inherit the original avocado model's validation. Domains
-and study-time bounds are enforced; invalid samples are gaps, not zeros, and
-package integration stops before unsupported conditions without auto-clamping.
+Thirteen non-avocado scopes also permit an explicitly acknowledged exploratory
+package scenario with measured free headspace and no scavenger. These are
+banana, feijoa, Conference pear, Red/Golden Delicious apples, Bartlett and
+Anjou/Bosc/Comice pears, fig, mango, papaya, peach/nectarine, plum and tomato.
+Range-only models stop at near-air conditions because their source data do not
+provide gas-response equations. Adopted package engineering does not inherit
+the original avocado model's validation. Domains and study-time bounds are
+enforced; invalid samples are gaps, not zeros, and package integration stops
+before unsupported conditions without auto-clamping.
+
+For banana or feijoa choose **Calculation → Exploratory package concentrations**,
+select PP or LDPE and click **Load package case**. This explicitly replaces
+the temperature profile with eight days at 12 °C. Review the headspace,
+acknowledge assumptions and update plots. Banana defaults to pressure-balanced
+perforations; the flexible alternative can terminate early.
 
 Read [model science and all 28 scopes](docs/MODEL_SCIENCE.md),
 [evidence and units](docs/COMMODITY_EVIDENCE.md), and the

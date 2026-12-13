@@ -53,7 +53,7 @@ const assert=require('node:assert/strict');
     assert.equal(badAir.valid,false);
     assert.ok(badAir.rate_rows.every(row=>row.o2===null&&row.co2===null&&row.ethylene===null),'Unsupported rates remain null, not zero');
     assert.ok(await page.locator('#exportCsv').isDisabled());
-    assert.match(await page.locator('#modelResults').innerText(),/Air-reference|air-domain|modified-atmosphere/);
+    assert.match(await page.locator('#modelResults').innerText(),/[Aa]ir-reference|air-domain|modified-atmosphere/);
     console.log('PASS exploratory apple: measured headspace, explicit acknowledgement, controls, package CSV, stale guards and unsupported-air gaps; no automatic density');
 
     await page.locator('#commoditySelect').selectOption('banana');

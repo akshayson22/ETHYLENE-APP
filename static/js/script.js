@@ -15,7 +15,7 @@ document.addEventListener("DOMContentLoaded", () => {
     csvButton.disabled=copyButton.disabled=true;setStatus(message);
   }
   const temperatureEditor=window.createTemperatureEditor(form,queue);
-  const modelUI=window.createModelUI(form,queue);
+  const modelUI=window.createModelUI(form,queue,temperatureEditor,()=>{spec.forEach(syncSlider);engineeringControls();queue();});
   const commodityUI=window.createCommodityUI(form,()=>{modelUI.setCommodity(commodityUI.selected().id);queue();});
   modelUI.setCommodity(commodityUI.selected().id);
   function params() {const values=Object.fromEntries(spec.map(p=>[p.name,Number(form.elements[p.name].value)]));values.Commodity=commodityUI.selected().id;Object.assign(values,modelUI.collect());const profile=temperatureEditor.values();if(profile){values.TemperatureProfile=profile;values.TemperatureInterpolation='smooth';}return values;}

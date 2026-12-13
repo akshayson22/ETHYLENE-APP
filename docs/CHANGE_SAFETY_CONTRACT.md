@@ -39,16 +39,21 @@ Do not silently enable a complete model for reference-only evidence.
 New range oxygen rates are CO₂/RQ with default RQ=1 explicitly assumed, not
 measured. An edited RQ is user-defined even when explicitly set to 1.0.
 Published banana/feijoa O₂ and CO₂ are independent models; calculated
-RQ must not be overwritten with avocado's 0.85. Pear uses the original static
-balances without the archive's extra ethylene sink/source, requires measured
-tissue density and a named storage stage, and remains air-only/rate-only.
-Source units and standard-volume conversions must remain explicit.
+RQ must not be overwritten with avocado's 0.85. Conference pear uses the
+original static balances without the archive's extra ethylene sink/source,
+requires measured tissue density and a named storage stage, and may use the
+separately labelled exploratory perforation-only package balance within its
+source-scoped near-air gas screen. It is not the paper's dynamic enzyme-state
+model. Source units and standard-volume conversions must remain explicit.
 
 Exploratory package scenarios require strict acknowledgement, measured free
 headspace of 0.1–10,000 L and zero scavenger mass. Enforce all temperature,
 gas-screening and observation-time bounds without extrapolation or automatic
-clamping. A stopped scenario is not a completed simulation. Unsupported rate
-samples remain null with reasons. See `MODEL_SCIENCE.md` for exact scopes.
+clamping. Range-only package simulations must stop outside 20–21% O₂ and
+0–0.1% CO₂ because their source ranges contain no gas-response equation; these
+are software guardrails, not published calibration limits. A stopped scenario
+is not a completed simulation. Unsupported rate samples remain null with
+reasons. See `MODEL_SCIENCE.md` for exact scopes.
 Software parity, fitting and biological validation are different claims: do not
 invent fitted parameters, replicates, cross-validation, AICc or validation scores.
 Run the published-kernel and dispatcher tests with Python/JS parity alongside

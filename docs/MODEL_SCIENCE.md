@@ -1,6 +1,6 @@
 # Model science, coverage and operating limits
 
-Review date: 12 December 2026. Registry version: `2026-12-12.2`.
+Review date: 13 December 2026. Registry version: `2026-12-13.3`.
 `static/commodity-models.json` is the authoritative numerical/capability source;
 `static/commodities.json` supplies institutional reference ranges. This document
 explains decisions rather than introducing a second coefficient store.
@@ -10,14 +10,16 @@ explains decisions rather than introducing a second coefficient store.
 All 28 UI choices are retained. The count includes cultivars and shared groups,
 not 28 independently validated species. There is one unchanged legacy package
 model, two published MMU kernels, one static pear kernel, ten range models and
-fourteen reference-only choices. Twelve new scopes allow exploratory packages;
-the static pear does not. No newly fitted models or new biological validation
-are claimed. Temperatures below refer to enabled complete-rate coverage; reference
-facts may cover additional conditions without enabling a complete rate model.
+fourteen reference-only choices. Thirteen non-avocado scopes allow explicitly
+exploratory package balances: the two published MMU models, Conference pear,
+and the ten range models. No newly fitted models or new biological validation
+are claimed. Temperatures below refer to enabled rate coverage; reference facts
+may cover additional conditions without enabling a complete rate model.
 
-Legend: **L** original legacy package; **P** published complete rates plus optional
-exploratory package; **S** static air rates only; **R** bounded range rates plus
-optional exploratory package; **F** reference facts only. RQ for R is assumed 1
+Legend: **L** original legacy package; **P** published complete rates plus
+exploratory package; **S** static stage-specific rates plus an exploratory
+package balance; **R** bounded range rates plus near-air exploratory package;
+**F** reference facts only. RQ for R is assumed 1
 by default, positive user-editable; derived O₂ bounds equal CO₂ bounds/RQ.
 An untouched RQ control means the 1.0 assumption. Editing the control marks RQ
 user-defined even if the entered value is 1.0.
@@ -25,9 +27,9 @@ user-defined even if the entered value is 1.0.
 | ID / scope | Model / original source | RQ | Enabled temperature | Capability / restriction |
 |---|---|---|---|---|
 | avocado / original scope | [Sonawane model](https://doi.org/10.1016/j.postharvbio.2023.112734) | Legacy 0.85 | Existing 0–30 °C UI | L; original equations/controls unchanged |
-| banana / Cavendish, almost-ripe stage 5/7 | [MMU Arrhenius, Eq. 3–7, Tables 1–2](https://doi.org/10.1111/ijfs.13037) | Calculated independent gases | 12–25 °C | P; maximum 28.8 h rate-study window |
-| feijoa / Quimba, physiological maturity | [MMU/MM, Tables 1–2](https://doi.org/10.1080/10942912.2016.1160921) | Calculated independent gases | 6–24 °C | P; maximum 72 h rate-study window |
-| conference-pear / named storage stage | [Static Eq. 8–9, Tables 3–4](https://doi.org/10.1016/j.postharvbio.2026.114675) | Oxidative 1 plus fermentation, calculated total | 0–18 °C; harvest ethylene only 18 °C | S; measured density + stage, nominal air, no package |
+| banana / Cavendish, almost-ripe stage 5/7 | [MMU Arrhenius, Eq. 3–7, Tables 1–2](https://doi.org/10.1111/ijfs.13037) | Calculated independent gases | 12–25 °C | P; rate-only 28.8 h; package case has separate 8-day source horizon and vented or flexible headspace |
+| feijoa / Quimba, physiological maturity | [MMU/MM, Tables 1–2](https://doi.org/10.1080/10942912.2016.1160921) | Calculated independent gases | 6–24 °C | P; rate-only 72 h; package case has separate 8-day source horizon and fixed headspace |
+| conference-pear / named storage stage | [Static Eq. 8–9, Tables 3–4](https://doi.org/10.1016/j.postharvbio.2026.114675) | Oxidative 1 plus fermentation, calculated total | 0–18 °C; harvest ethylene only 18 °C | S; measured density + stage; near-air exploratory perforation-only package balance, not the paper's full dynamic model |
 | apple / Red Delicious | [UC Davis range](https://postharvest.ucdavis.edu/produce-facts-sheets/apple-red-delicious) | Assumed/user RQ | 0–20 °C | R; cultivar-specific scope |
 | apple-golden / Golden Delicious | [UC Davis range](https://postharvest.ucdavis.edu/produce-facts-sheets/apple-golden-delicious) | Assumed/user RQ | 0–20 °C | R; separate cultivar scope |
 | pear / Bartlett | [UC Davis range](https://postharvest.ucdavis.edu/produce-facts-sheets/pear-bartlett) | Assumed/user RQ | 0–20 °C | R; not Conference kinetics |
@@ -120,27 +122,65 @@ RQ=1 is the default assumption; an explicitly entered RQ is user-defined even
 when its value is 1.0. O₂ bounds
 are derived, not independently measured. Batch rates multiply by entered mass.
 
-New package scenarios combine these rates with adopted perforation transport,
+Range and pear scenarios combine these rates with adopted perforation transport,
 not the source studies' complete film/geometry/variable-volume experiments.
 Require `EngineeringAcknowledged=true`, measured `FreeHeadspaceL` 0.1–10,000 L,
 and zero scavenger; do not infer free gas volume from avocado tissue density.
 Mass/duration/perforation and global computation budgets remain bounded.
 The shared registry states the exploratory gas-volume convention explicitly:
 biological volumetric rates are treated as volumes at the current modeled package
-temperature and assumed 101.325 kPa. Source volume-reference states are not
+temperature and assumed 101.325 kPa (film cases: 0.74 atm). Source volume-reference states are not
 harmonized, so this is not a universal standard-volume conversion or a molar
 reconstruction of the source experiments. Users see this caveat before running
 and in results/exports; a source with unknown reference conditions remains an
 engineering scenario, not a validated package prediction.
 
-Range scenarios are restricted to O₂ 20–21% and CO₂ 0–0.1%. Published MMU
-exploratory screening is O₂ 3–21%, CO₂ 0–10%, expressly engineering safeguards,
-not independently established calibration endpoints. Actual temperature limits
-and banana/feijoa elapsed observation windows still apply, including rate-only
-profiles. Endpoints beyond evidence are not silently extrapolated. Invalid rate
+Range-model package scenarios are restricted to O₂ 20–21% and CO₂ 0–0.1%,
+matching the nominal-air source domain because these sources do not provide a
+gas-response equation. The limits are software guardrails, not calibration
+endpoints. MMU rate-only screening is O₂ 3–21%, CO₂ 0–10%; package CO₂ ceilings are 11% for banana and 12.5% for feijoa,
+also engineering safeguards rather than independently established calibration
+endpoints. Conference pear uses its own source-scoped O₂/CO₂ screen. Actual
+temperature limits and banana/feijoa rate-study windows apply to rate-only
+profiles. Package mode uses its separately declared package horizon and still
+stops at physiological or physical guardrails. Endpoints beyond evidence are not
+silently extrapolated. Invalid rate
 samples are null with reasons; package scenarios stop before unsupported next
 states and report `stopped_at`. No clamp, artificial tail, invented equilibrium
 or continuation into anoxia is allowed.
+
+## Eight-day film comparisons at 12 °C
+
+Film conductance in mL/h per fraction difference is permeability × area ×
+pressure / thickness / 24. Pressure is an engineering assumption (0.74 atm,
+about 75 kPa), consistent with the banana paper's reported oxygen film share,
+not a barometer reading. The package CO₂ screens accommodate the upper observed
+PP mean plus one reported spread. They do not establish an aerobic domain.
+The PP/LDPE presets use the registry's source geometry. For banana the default
+assumes gas can flow through open perforations to compensate a total volume
+deficit (ambient mixture enters) or excess (package mixture leaves). This is
+an additional engineering closure, not the paper's variable-volume solution.
+Flexible mode and zero open holes omit bulk flow; runs can stop early as the
+headspace shrinks. N₂ hole diffusivity uses O₂ as a proxy; editable N₂ film
+ratios are generic, not measured for the test films. Feijoa holds volume fixed.
+
+Each triple is O₂ %, CO₂ %, ethylene ppm. Compare simulated day eight with
+reported equilibrium means, not raw time-series observations.
+
+| Study / film | Observed | Paper prediction | App |
+|---|---|---|---|
+| [Banana Table 5](https://doi.org/10.1111/ijfs.13037) PP | 8.2 / 10.3 / 6.93 | 7.7 / 9.7 / 6.68 | 8.425 / 9.127 / 6.083 |
+| Banana LDPE | 8.6 / 4.0 / 4.36 | 8.0 / 3.9 / 4.06 | 8.807 / 4.074 / 4.099 |
+| [Feijoa Table 4](https://doi.org/10.1080/10942912.2016.1160921) PP | 8.2 / 11.5 / 61.76 | 6.8 / 12.3 / 56.37 | 6.344 / 11.850 / 49.095 |
+| Feijoa LDPE | 8.3 / 5.1 / 39.71 | 6.4 / 5.0 / 35.05 | 6.101 / 4.897 / 30.979 |
+
+Across two films per fruit, endpoint RMSE / MAE by gas (percentage points,
+percentage points, ppm): banana 0.216 / 0.216, 0.831 / 0.623, 0.627 / 0.554;
+feijoa 2.035 / 2.027, 0.286 / 0.276, 10.877 / 10.698. Feijoa underestimates
+oxygen and ethylene in both films. These comparisons are not independent
+validation or trajectory RMSE. The eight-day parity tests compare every
+returned sample between runtimes; redundant plateau extrema within 1e-8 of a
+sample are not inserted. Integration and summary extrema retain full precision.
 
 ## Verification versus evidence
 

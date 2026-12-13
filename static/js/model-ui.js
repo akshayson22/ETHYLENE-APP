@@ -1,6 +1,6 @@
 /* Scientific controls and immutable result presentation. No network or storage. */
 "use strict";
-window.createModelUI=function(form,onChange) {
+window.createModelUI=function(form,onChange,temperatureEditor,onPresetApplied=onChange) {
   const registry=JSON.parse(document.querySelector('#modelRegistry').textContent);
   const controls=document.querySelector('#modelControls');
   const info=document.querySelector('#modelInfo'),fields=document.querySelector('#modelFields');
@@ -16,6 +16,11 @@ window.createModelUI=function(form,onChange) {
   function sourceURL(model) {
     const raw=typeof model.source==='string'?model.source:model.source?.url;
     return typeof raw==='string'&&/^https:\/\//.test(raw)?raw:null;
+  }
+  function defaultNitrogenFilmRatio(material=inputs.filmMaterial?.value) {
+    const transport=active?.package_transport_key?registry.package_transports?.[active.package_transport_key]:null;
+    const ratio=transport?.nitrogen_film_permeability_ratio_of_oxygen?.[material];
+    return Number.isFinite(ratio)?ratio:null;
   }
   function cite(model) {
     const url=sourceURL(model),node=create(url?'a':'span',url?'Visit original model / data source':'Source details unavailable','model-citation');
@@ -43,22 +48,34 @@ window.createModelUI=function(form,onChange) {
       inputs.rqProvenance.value=values.RQProvenance;
     }
     if(active.family==='pear_static'){values.Stage=inputs.stage.value;values.Density=inputs.density.valueAsNumber;}
-    if(values.ScenarioMode==='exploratory')Object.assign(values,{FreeHeadspaceL:inputs.headspace.valueAsNumber,
-      EngineeringAcknowledged:inputs.acknowledgement.checked,mryan:0});
+    if(values.ScenarioMode==='exploratory'){
+      Object.assign(values,{FreeHeadspaceL:inputs.headspace.valueAsNumber,
+        EngineeringAcknowledged:inputs.acknowledgement.checked,mryan:0});
+      if(inputs.filmMaterial)values.FilmMaterial=inputs.filmMaterial.value;
+      if(inputs.headspaceMode)values.HeadspaceMode=inputs.headspaceMode.value;
+      if(inputs.nitrogenFilmRatio)values.NitrogenFilmPermeabilityRatio=inputs.nitrogenFilmRatio.valueAsNumber;
+    }
     return values;
   }
   function refreshFieldMode() {
     const packageMode=inputs.mode.value==='exploratory';
     inputs.packageFields.hidden=!packageMode;
-    inputs.packageFields.querySelectorAll('input').forEach(input=>{input.disabled=!packageMode;});
+    inputs.packageFields.querySelectorAll('input,select,button').forEach(input=>{input.disabled=!packageMode;});
   }
   function saveSettings() {
     if(!isModel())return;
     settings.set(activeId,{mode:inputs.mode.value,oxygen:inputs.oxygen.value,co2:inputs.co2.value,
       rq:inputs.rq?.value,rqEdited:inputs.rq?.dataset.edited==='true',stage:inputs.stage?.value,density:inputs.density?.value,
-      headspace:inputs.headspace?.value,acknowledgement:inputs.acknowledgement?.checked});
+      headspace:inputs.headspace?.value,acknowledgement:inputs.acknowledgement?.checked,
+      headspaceMode:inputs.headspaceMode?.value,
+      filmMaterial:inputs.filmMaterial?.value,nitrogenFilmRatio:inputs.nitrogenFilmRatio?.value,
+      nitrogenFilmRatioEdited:inputs.nitrogenFilmRatio?.dataset.edited==='true'});
   }
-  function change() {
+  function change(event) {
+    if(event?.target===inputs.filmMaterial&&inputs.nitrogenFilmRatio?.dataset.edited!=='true'){
+      const ratio=defaultNitrogenFilmRatio(inputs.filmMaterial.value);
+      if(ratio!==null)inputs.nitrogenFilmRatio.value=String(ratio);
+    }
     inputs.oxygenFraction.value=inputs.oxygen.valueAsNumber/100;
     inputs.co2Fraction.value=inputs.co2.valueAsNumber/100;
     const validSum=inputs.oxygen.valueAsNumber+inputs.co2.valueAsNumber<=100;
@@ -74,8 +91,23 @@ window.createModelUI=function(form,onChange) {
     info.append(create('h3',families[active.family]||'Commodity-specific model'),
       create('p',`${active.scope||id} · ${active.status||'Evidence status not specified'}`,'model-metadata'),
       create('p',`Temperature domain: ${temperature?.length===2?`${temperature[0]}–${temperature[1]} °C`:'See source restrictions'}. Existing temperature changes are never silently moved into range.`,'metric-note'),cite(active));
-    if(active.max_package_hours)info.append(create('p',`Rate-study window: up to ${format(active.max_package_hours)} hours (${format(active.max_package_hours/24)} days). Longer journeys show unavailable results beyond this evidence window; shorten the duration for a complete case.`,'metric-note'));
-    if(active.limitations)info.append(create('p',Array.isArray(active.limitations)?active.limitations.join(' '):active.limitations,'metric-note'));
+    if(active.max_package_hours)info.append(create('p',`Rate-only profiles are bounded to ${format(active.max_package_hours)} hours (${format(active.max_package_hours/24)} days). Package simulations use the separately documented package horizon when available.`,'metric-note'));
+    if(active.limitations){
+      const details=create('details');
+      details.append(create('summary','Model assumptions'),create('p',Array.isArray(active.limitations)?active.limitations.join(' '):active.limitations,'metric-note'));
+      info.append(details);
+    }
+    if(temperature?.length===2&&temperatureEditor){
+      const start=active.family==='pear_static'?18:temperature[0];
+      const flat=create('button',`Replace profile with flat ${start} °C`,'btn secondary small');
+      flat.type='button';
+      flat.addEventListener('click',()=>{
+        form.elements.StorageTemperature.value=String(start);
+        temperatureEditor.reset();
+        onPresetApplied();
+      });
+      info.append(flat);
+    }
     const mode=create('select');mode.id='modelScenarioMode';mode.name='ScenarioMode';mode.setAttribute('form',form.id);
     const rateOption=create('option','Gas rates over the temperature journey');rateOption.value='rates';mode.append(rateOption);
     if(active.package==='exploratory'){const option=create('option','Exploratory package concentrations');option.value='exploratory';mode.append(option);}
@@ -105,10 +137,66 @@ window.createModelUI=function(form,onChange) {
     inputs.headspace=numberInput('modelHeadspace','FreeHeadspaceL',saved.headspace??'',{min:0.1,max:10000});
     inputs.acknowledgement=create('input');Object.assign(inputs.acknowledgement,{id:'modelEngineeringAcknowledged',type:'checkbox',name:'EngineeringAcknowledged',value:'true',required:true,checked:!!saved.acknowledgement});inputs.acknowledgement.setAttribute('form',form.id);
     const ackLabel=create('label',undefined,'model-acknowledgement');ackLabel.append(inputs.acknowledgement,document.createTextNode('I understand these engineering assumptions and the model-domain stopping rules.'));
+    const transport=active.package_transport_key?registry.package_transports?.[active.package_transport_key]:null;
+    if(transport?.materials){
+      inputs.filmMaterial=create('select');Object.assign(inputs.filmMaterial,{id:'modelFilmMaterial',name:'FilmMaterial',required:true});inputs.filmMaterial.setAttribute('form',form.id);
+      for(const material of Object.keys(transport.materials)){const option=create('option',material);option.value=material;inputs.filmMaterial.append(option);}
+      inputs.filmMaterial.value=transport.materials[saved.filmMaterial]?saved.filmMaterial:'PP';
+    }
+    if(transport?.variable_headspace){
+      inputs.headspaceMode=create('select');
+      Object.assign(inputs.headspaceMode,{id:'modelHeadspaceMode',name:'HeadspaceMode'});
+      inputs.headspaceMode.setAttribute('form',form.id);
+      inputs.headspaceMode.add(new Option('Pressure-balanced perforations','vented'));
+      inputs.headspaceMode.add(new Option('Flexible bag','flexible'));
+      inputs.headspaceMode.value=saved.headspaceMode==='flexible'?'flexible':'vented';
+      packageFields.append(field('Headspace balance',inputs.headspaceMode,
+        'Open holes can admit or vent gas to hold volume constant. Flexible bags and sealed packages track changing volume and may empty before the end.'));
+      const ratioDefault=defaultNitrogenFilmRatio(inputs.filmMaterial?.value);
+      const savedRatio=saved.nitrogenFilmRatioEdited===true&&Number.isFinite(Number(saved.nitrogenFilmRatio))
+        ?Number(saved.nitrogenFilmRatio):ratioDefault;
+      inputs.nitrogenFilmRatio=numberInput('modelNitrogenFilmRatio','NitrogenFilmPermeabilityRatio',savedRatio,{min:0,max:5});
+      inputs.nitrogenFilmRatio.dataset.edited=saved.nitrogenFilmRatioEdited===true?'true':'false';
+    }
+    if(inputs.filmMaterial)packageFields.append(field('Published packaging film',inputs.filmMaterial,'The selected study reports these film transfer coefficients at 12 °C; transport remains at that source temperature.'));
+    if(inputs.nitrogenFilmRatio)packageFields.append(field('N₂ / O₂ film permeability ratio',inputs.nitrogenFilmRatio,transport.nitrogen_note||'Engineering input; no source coefficient is tabulated.'));
+    const presets=Object.entries(active.package_presets||{});
+    if(presets.length){
+      const presetSelect=create('select');presetSelect.id='modelPackagePreset';
+      const placeholder=create('option','Choose a published package starting case');placeholder.value='';presetSelect.append(placeholder);
+      for(const[key,preset]of presets){const option=create('option',preset.label||key);option.value=key;presetSelect.append(option);}
+      const applyPreset=create('button','Load package case','btn secondary small');applyPreset.type='button';
+      const presetStatus=create('p','Applying a source case replaces the current temperature profile with its flat source-temperature profile. You can edit every input afterwards.','metric-note');presetStatus.setAttribute('role','status');presetStatus.setAttribute('aria-live','polite');
+      packageFields.append(field('Published package starting case',presetSelect),applyPreset,presetStatus);
+      applyPreset.addEventListener('click',()=>{
+        const preset=active.package_presets[presetSelect.value];
+        if(!preset){presetStatus.textContent='Choose a package starting case first.';return;}
+        for(const name of ['Wp','StorageTemperature','Test_days','Perforationdiamicron','NumberofPerfo']){
+          if(preset[name]!==undefined&&form.elements[name])form.elements[name].value=String(preset[name]);
+        }
+        inputs.oxygen.value=String(preset.OxygenFraction*100);
+        inputs.co2.value=String(preset.CO2Fraction*100);
+        inputs.headspace.value=String(preset.FreeHeadspaceL);
+        if(inputs.headspaceMode)inputs.headspaceMode.value='vented';
+        if(inputs.filmMaterial)inputs.filmMaterial.value=preset.FilmMaterial||'PP';
+        if(inputs.nitrogenFilmRatio){
+          inputs.nitrogenFilmRatio.dataset.edited='false';
+          inputs.nitrogenFilmRatio.value=String(defaultNitrogenFilmRatio(inputs.filmMaterial?.value)??'');
+        }
+        inputs.acknowledgement.checked=false;
+        temperatureEditor?.reset();
+        inputs.oxygenFraction.value=inputs.oxygen.valueAsNumber/100;
+        inputs.co2Fraction.value=inputs.co2.valueAsNumber/100;
+        saveSettings();refreshFieldMode();
+        presetStatus.textContent=`Loaded ${preset.label||presetSelect.value}. Confirm the free headspace and acknowledge the engineering assumptions before calculating.`;
+        onPresetApplied();
+      });
+    }
     packageFields.append(field('Actual free gas headspace (L)',inputs.headspace,'Enter measured free headspace from 0.1 to 10000 L, not total package volume; fruit displacement is not inferred.'),
-      create('p','Exploratory engineering scenario: existing perforation transfer laws are reused, but are not a new commodity’s package calibration. No scavenger model is applied. The calculation stops at unsupported physiological or physical conditions.','model-package-note'),ackLabel);fields.append(packageFields);
-    packageFields.insertBefore(create('p',registry.package_balance_basis?.notice||'Package gas-volume reference assumptions are unavailable.','model-package-note'),ackLabel);
+      create('p','Exploratory package scenario: published film coefficients are used where this model supplies them; otherwise transfer is perforation-only. These transport choices are not a new commodity package calibration. Scavenger removal is disabled, and unsupported physiological or physical conditions stop the calculation.','model-package-note'),ackLabel);fields.append(packageFields);
+    packageFields.insertBefore(create('p',transport?'Film transfer assumes 0.74 atm at 12 °C.':registry.package_balance_basis?.notice||'Package gas-volume reference assumptions are unavailable.','model-package-note'),ackLabel);
     if(inputs.rq)inputs.rq.addEventListener('input',()=>{inputs.rq.dataset.edited='true';});
+    if(inputs.nitrogenFilmRatio)inputs.nitrogenFilmRatio.addEventListener('input',()=>{inputs.nitrogenFilmRatio.dataset.edited='true';});
     fields.querySelectorAll('input:not([type=hidden]),select').forEach(input=>input.addEventListener(input.tagName==='SELECT'||input.type==='checkbox'?'change':'input',change));
     refreshFieldMode();
   }
@@ -121,6 +209,16 @@ window.createModelUI=function(form,onChange) {
     }
     if(inputs.rq)inputs.rq.dataset.edited=(params.RQProvenance??(Object.hasOwn(params,'RQ')?'user-defined':'assumed'))==='user-defined'?'true':'false';
     if(inputs.stage)inputs.stage.value=typeof params.Stage==='string'?params.Stage:'';
+    const restoredTransport=active.package_transport_key?registry.package_transports?.[active.package_transport_key]:null;
+    if(inputs.filmMaterial&&typeof params.FilmMaterial==='string'&&restoredTransport?.materials?.[params.FilmMaterial])inputs.filmMaterial.value=params.FilmMaterial;
+    if(inputs.headspaceMode)inputs.headspaceMode.value=params.HeadspaceMode==='flexible'?'flexible':'vented';
+    if(inputs.nitrogenFilmRatio&&typeof params.NitrogenFilmPermeabilityRatio==='number'&&Number.isFinite(params.NitrogenFilmPermeabilityRatio)){
+      inputs.nitrogenFilmRatio.value=String(params.NitrogenFilmPermeabilityRatio);
+      inputs.nitrogenFilmRatio.dataset.edited='true';
+    }else if(inputs.nitrogenFilmRatio){
+      inputs.nitrogenFilmRatio.value=String(defaultNitrogenFilmRatio(inputs.filmMaterial?.value)??'');
+      inputs.nitrogenFilmRatio.dataset.edited='false';
+    }
     inputs.acknowledgement.checked=params.EngineeringAcknowledged===true;
     inputs.oxygenFraction.value=inputs.oxygen.valueAsNumber/100;
     inputs.co2Fraction.value=inputs.co2.valueAsNumber/100;
@@ -159,6 +257,7 @@ window.createModelUI=function(form,onChange) {
     const model=result.model||{},rows=result.rate_rows||[],last=rows.at(-1),packageMode=result.kind==='package';
     results.replaceChildren(create('h2',packageMode?'Exploratory package scenario':'Commodity-specific gas-rate model'),
       create('p',`${model.scope||model.id||'Selected scope'} · ${families[model.family]||model.family||'Scientific model'} · ${model.status||'Evidence status not specified'}`,'model-metadata'));
+    if(model.temperature)results.append(create('p',`Temperature range: ${model.temperature.join('–')} °C`,'metric-note'));
     if(packageMode&&model.engineering)results.append(create('p',model.engineering,'model-package-note'));
     if(last)results.append(create('p',`Last sampled conditions: day ${format(last.day)} · ${format(last.temperature)} °C. ${packageMode?'Rates use the simulated package conditions.':'Rates use the entered reference gas conditions.'}`,'metric-note'));
     if(model.family==='range')results.append(create('p','Central curves use the midpoint of the supported reference range as an illustrative scenario, not as measured observations or a newly fitted physiological model. Lower and upper bounds are retained below.','metric-note'));
@@ -176,7 +275,13 @@ window.createModelUI=function(form,onChange) {
     results.append(grid);
     if(packageMode&&result.rows?.length){
       const state=result.rows.at(-1),summary=create('dl',undefined,'diagnostic-grid');
-      for(const[label,value]of[[`Last supported package state · day ${format(state[0])}`,'Not an equilibrium claim'],['O₂',`${format(state[1])} %`],['CO₂',`${format(state[2])} %`],['C₂H₄',`${format(state[3])} ppm`]]){const item=create('div');item.append(create('dt',label),create('dd',value));summary.append(item);}results.append(summary);
+      for(const[label,value]of[[`Last supported package state · day ${format(state[0])}`,'Not an equilibrium claim'],['O₂',`${format(state[1])} %`],['CO₂',`${format(state[2])} %`],['C₂H₄',`${format(state[3])} ppm`]]){const item=create('div');item.append(create('dt',label),create('dd',value));summary.append(item);}
+      if(Number.isFinite(last?.headspace_l)){
+        const item=create('div');
+        item.append(create('dt','Last free headspace'),create('dd',format(last.headspace_l)+' L'));
+        summary.append(item);
+      }
+      results.append(summary);
     }
     if(last?.reason)results.append(create('p',last.reason,'metric-note'));
     const plots=create('div',undefined,'plots');plots.append(makeChart(result,['o2','co2'],packageMode?'O₂ and CO₂ concentrations':'O₂ consumption and CO₂ production',packageMode?'Concentration · %':'mL gas kg⁻¹ h⁻¹',packageMode),
@@ -202,13 +307,14 @@ window.createModelUI=function(form,onChange) {
     const header=['commodity','model_id','model_version','scope','stage','source','scenario','time_days','time_hours','temperature_c',
       'o2_ml_kg_h','co2_ml_kg_h','ethylene_ul_kg_h','rq','rq_provenance',
       'o2_low','o2_high','co2_low','co2_high','ethylene_low','ethylene_high',
-      'package_o2_percent','package_co2_percent','package_ethylene_ppm','validity','limitations'];
+      'package_o2_percent','package_co2_percent','package_ethylene_ppm','validity','limitations','headspace_l','film','headspace_mode','nitrogen_film_ratio','pressure_kpa'];
     const lines=[header.join(',')];
     for(const row of result.rate_rows||[]){const values=result.kind==='package'?packageRows.get(row.day):null,oxygen=rateBounds(row,'o2'),co2=rateBounds(row,'co2'),ethylene=rateBounds(row,'ethylene');
       const disclosures=[model.limitations,model.engineering].filter(Boolean).join(' ');
       lines.push([result.params?.Commodity,model.id,model.version,model.scope,result.params?.Stage,source,result.kind,row.day,row.day*24,row.temperature,
         row.o2,row.co2,row.ethylene,row.rq,row.rq_status,...(oxygen||[null,null]),...(co2||[null,null]),...(ethylene||[null,null]),
-        values?.[1],values?.[2],values?.[3],row.status,[row.reason,disclosures].filter(Boolean).join(' ')].map(csvCell).join(','));
+        values?.[1],values?.[2],values?.[3],row.status,[row.reason,disclosures].filter(Boolean).join(' '),
+        row.headspace_l,result.params?.FilmMaterial,result.params?.HeadspaceMode,result.params?.NitrogenFilmPermeabilityRatio,model.package_balance_basis?.pressure_kpa].map(csvCell).join(','));
     }return lines.join('\n');
   }
   function copy(result) {

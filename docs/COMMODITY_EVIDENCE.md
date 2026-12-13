@@ -55,28 +55,39 @@ cross-validation or AICc claim is made from these ranges.
 Censored inequalities, single-temperature observations, unavailable ethylene and
 out-of-domain samples remain unavailable rather than zero. No extrapolation,
 monotonicity enforcement or fabricated equilibrium is permitted. Rate-study
-observation windows also apply to banana/feijoa time profiles: beyond 28.8/72 h,
-respectively, outputs become gaps even if temperature remains supported.
+observation windows bound rate-only banana/feijoa profiles (28.8/72 h,
+respectively). Their package mode has a separate, source-documented 8-day
+scenario horizon; this is a package comparison, not an extension of the rate
+measurement window or independent validation of the integrated trajectory.
 
 ## Exploratory package scenarios
 
-Twelve non-avocado scopes permit a separately labelled engineering scenario:
-two published MMU kernels and ten range models. This combines rates with adopted
-perforation transport; it does not reproduce or validate source package studies.
+Thirteen non-avocado scopes permit a separately labelled engineering scenario:
+two published MMU kernels, a static Conference-pear physiology model, and ten
+bounded range models. Banana and feijoa use registry-owned published PP/LDPE
+film plus perforation coefficients at their source temperature; banana also
+offers pressure-balanced perforations or variable headspace. Its nitrogen film coefficient is an editable
+material-specific generic N₂:O₂ permeability-ratio estimate, because the banana
+paper does not tabulate that film coefficient. Nitrogen perforation exchange is
+calculated separately assuming O₂ diffusivity for N₂. Conference pear
+and range models use perforation-only transport. These
+are still exploratory combinations and do not claim new package validation.
 The shared registry discloses its volume convention: rates are treated as
-volumes at the current simulated temperature and assumed 101.325 kPa. The source
+volumes at the current simulated temperature and assumed 101.325 kPa (film cases: 0.74 atm). The source
 references are not harmonized to a universal gas-volume state; this is an
 exploratory engineering assumption, not a standardized-volume conversion.
 Require measured free headspace (0.1–10,000 L), strict acknowledgement and zero
 scavenger. Never substitute avocado density, RQ or scavenger coefficients.
 Original avocado calculations retain their original path.
 
-Range models stop outside nominal air (O₂ 20–21%, CO₂ 0–0.1%); do not hold an air
-rate constant into anoxia. Banana/feijoa exploratory screening is O₂ 3–21%, CO₂
-0–10%: declared operator safeguards, not independently verified calibration
-endpoints. Temperature and study-time restrictions still apply. Stop before
-accepting an unsupported next state, report why and do not auto-clamp or invent
-the remainder. Pear never enters package integration.
+Range models stop outside nominal air (O₂ 20–21%, CO₂ 0–0.1%); their sources do
+not provide a gas-response equation, so do not hold an air rate constant into a
+modified atmosphere. Banana/feijoa exploratory screening is O₂ 3–21%, CO₂
+0–10% for rates (package ceilings: banana 11%, feijoa 12.5%): operator safeguards, not independently verified calibration
+endpoints. Conference pear uses its own source-scoped near-air gas screen and a
+static stage rate; it is not the paper's dynamic enzyme-state model. Temperature
+and study-time restrictions still apply. Stop before accepting an unsupported
+next state, report why and do not auto-clamp or invent the remainder.
 
 ## Reuse and acceptance
 

@@ -11,7 +11,8 @@ import subprocess
 
 import pytest
 
-from commodity_models import CATALOG, REGISTRY, evaluate_rate, evaluate_research_evidence, model_for, simulate_case
+from commodity_models import CATALOG, REGISTRY, evaluate_rate, evaluate_research_evidence, model_for, parse_case, simulate_case
+from package_balance import film_conductance, step_with_variable_headspace
 
 ROOT = Path(__file__).parent
 ENABLED = {key: model for key, model in REGISTRY["models"].items()
@@ -391,8 +392,124 @@ def test_invalid_package_permissions_rejected_in_both_runtimes():
         {"TemperatureProfile": []},
         {"TemperatureProfile": [{"day": 0, "temperature": 5}, {"day": 0, "temperature": 10}]},
     )]
-    cases.append(case_for("conference-pear", ScenarioMode="exploratory", EngineeringAcknowledged=True, FreeHeadspaceL=0.5))
     for case, response in zip(cases, node_values("simulate", cases)):
         with pytest.raises(ValueError):
             simulate_case(case)
         assert response == {"error": True}
+
+
+def test_published_package_settings_parse_and_run_in_both_runtimes():
+    cases = []
+    for commodity, preset_name in (("banana", "banana-pp"), ("banana", "banana-ldpe"),
+                                   ("feijoa", "feijoa-pp"), ("feijoa", "feijoa-ldpe")):
+        preset = REGISTRY["models"][commodity]["package_presets"][preset_name]
+        cases.append(case_for(commodity, ScenarioMode="exploratory", EngineeringAcknowledged=True,
+                              Wp=preset["Wp"], Test_days=300 / 86400,
+                              StorageTemperature=preset["StorageTemperature"],
+                              Perforationdiamicron=preset["Perforationdiamicron"],
+                              NumberofPerfo=preset["NumberofPerfo"],
+                              FreeHeadspaceL=preset["FreeHeadspaceL"],
+                              OxygenFraction=preset["OxygenFraction"],
+                              CO2Fraction=preset["CO2Fraction"],
+                              FilmMaterial=preset["FilmMaterial"]))
+
+    parsed = [parse_case(case) for case in cases]
+    assert [case["FilmMaterial"] for case in parsed] == ["PP", "LDPE", "PP", "LDPE"]
+    assert parsed[0]["NitrogenFilmPermeabilityRatio"] == pytest.approx(1 / 4.3)
+    assert parsed[1]["NitrogenFilmPermeabilityRatio"] == pytest.approx(1 / 3.1)
+    assert "NitrogenFilmPermeabilityRatio" not in parsed[2]
+    assert "NitrogenFilmPermeabilityRatio" not in parsed[3]
+    javascript = node_values("simulate", parsed)
+    for case, js_result in zip(parsed, javascript):
+        python_result = simulate_case(case)
+        assert python_result["kind"] == js_result["value"]["kind"] == "package"
+        assert python_result["valid"] is js_result["value"]["valid"] is True
+        assert python_result["stopped_at"] is js_result["value"]["stopped_at"] is None
+        assert len(python_result["rows"]) == len(js_result["value"]["rows"])
+        for python_row, js_row in zip(python_result["rows"], js_result["value"]["rows"]):
+            assert python_row == pytest.approx(js_row, rel=1e-9, abs=1e-10)
+        assert python_result["summary"]["end_headspace_l"] == pytest.approx(
+            js_result["value"]["summary"]["end_headspace_l"], rel=1e-9, abs=1e-10)
+
+
+@pytest.mark.parametrize("preset_id", ["banana-pp", "banana-ldpe", "feijoa-pp", "feijoa-ldpe"])
+def test_eight_day_package_parity(preset_id):
+    commodity = preset_id.split("-")[0]
+    preset = model_for(commodity)["package_presets"][preset_id]
+    case = parse_case(case_for(commodity, **preset, ScenarioMode="exploratory", EngineeringAcknowledged=True))
+    browser = node_values("simulate", [case])[0]["value"]
+    print(preset_id, browser["rows"][-1], browser["warnings"], flush=True)
+    assert browser["valid"] and browser["rows"][-1][0] == pytest.approx(8)
+    server = simulate_case(case)
+    assert server["valid"] and len(server["rows"]) == len(browser["rows"])
+    for row, expected in zip(server["rows"], browser["rows"]):
+        assert row == pytest.approx(expected, rel=1e-8, abs=1e-9)
+
+
+def test_film_pressure_and_transport_validation():
+    transport = REGISTRY["package_transports"]["banana_map_12c"]
+    assert film_conductance(transport, "PP")["o2"] == pytest.approx(55.3 * .08 * .74 / .025 / 24)
+    for bad in [None, {}, transport | {"permeability": {}, "perforation_diffusivity_cm2_day": None},
+                transport | {"pressure_atm": 0}]:
+        with pytest.raises(ValueError):
+            film_conductance(bad, "PP")
+    for mode in ["flexible", "vented", "unsupported"]:
+        case = case_for("banana", ScenarioMode="exploratory", HeadspaceMode=mode,
+                        EngineeringAcknowledged=True, FreeHeadspaceL=1)
+        if mode == "unsupported":
+            with pytest.raises(ValueError):
+                simulate_case(parse_case(case))
+            assert node_values("simulate", [case])[0]["error"]
+            continue
+        server = simulate_case(parse_case(case))
+        browser = node_values("simulate", [case])[0]["value"]
+        assert server["rows"][-1] == pytest.approx(browser["rows"][-1])
+        assert (abs(server["summary"]["end_headspace_l"] - 1) < 1e-10) == (mode == "vented")
+
+
+def test_banana_nitrogen_film_and_perforation_transport_are_separate():
+    transport = copy.deepcopy(REGISTRY["package_transports"]["banana_map_12c"])
+    rates = {"o2": 0.0, "co2": 0.0, "ethylene": 0.0}
+    state = {"o2": 0.10, "co2": 0.01, "ethylene": 0.0}
+
+    # With no perforations, changing the film ratio changes N2 exchange.
+    film_only = step_with_variable_headspace(
+        state, rates, 0.2, 1.0, 12, 0, 0, transport, "PP", 0.1)
+    film_only_slower_n2 = step_with_variable_headspace(
+        state, rates, 0.2, 1.0, 12, 0, 0, transport, "PP", 0.9)
+    assert abs(film_only["headspace_l"] - film_only_slower_n2["headspace_l"]) > 1e-9
+
+    # With film removed, the N2 perforation approximation is independent of
+    # the film-ratio control; a change in that UI value cannot alter hole flow.
+    for material in transport["materials"].values():
+        material["permeability_cm3_mm_m2_day_atm"] = {
+            key: 0.0 for key in material["permeability_cm3_mm_m2_day_atm"]
+        }
+    holes_a = step_with_variable_headspace(
+        state, rates, 0.2, 1.0, 12, 280, 1, transport, "PP", 0.1)
+    holes_b = step_with_variable_headspace(
+        state, rates, 0.2, 1.0, 12, 280, 1, transport, "PP", 0.9)
+    assert holes_a == pytest.approx(holes_b, rel=1e-12, abs=1e-12)
+
+
+def test_conference_pear_has_scoped_exploratory_package_mode():
+    case = case_for("conference-pear", ScenarioMode="exploratory", EngineeringAcknowledged=True,
+                    FreeHeadspaceL=0.5, Test_days=300 / 86400)
+    python_result = simulate_case(case)
+    javascript = node_values("simulate", [case])[0]["value"]
+    assert python_result["kind"] == javascript["kind"] == "package"
+    assert python_result["valid"] is javascript["valid"] is True
+    assert python_result["rows"][-1] == pytest.approx(javascript["rows"][-1], rel=1e-9, abs=1e-10)
+
+
+def test_package_mode_uses_separate_published_package_horizon():
+    for commodity, hours in (("banana", 192), ("feijoa", 192)):
+        model = model_for(commodity)
+        assert model["max_package_hours"] < hours
+        assert model["package_validation_hours"] == hours
+        last_rate = evaluate_rate(commodity, 12, oxygen=0.1, co2=0.01,
+                                  elapsed_h=hours, experimental=True, package_mode=True)
+        assert all(math.isfinite(last_rate[key]) for key in ("o2", "co2", "ethylene"))
+        with pytest.raises(ValueError, match="published package-use window"):
+            evaluate_rate(commodity, 12, oxygen=0.1, co2=0.01,
+                          elapsed_h=hours + 0.01, experimental=True, package_mode=True)

@@ -43,12 +43,15 @@
   cultivar groups are not independent biological validations.
 - Never transplant avocado kinetics, RQ, density or scavenger coefficients to
   another commodity. Keep its original solver and legacy requests unchanged.
-  New packages are explicitly acknowledged engineering scenarios, not a transfer
-  of the original package validation. Require measured free headspace, reject
-  scavenging, enforce temperature/gas/study-time limits and stop without clamping
-  at unsupported states. Range-derived oxygen requires an explicit RQ assumption.
-  Conference pear requires measured tissue density and a named storage stage;
-  it is air-only, rate-only and not the paper's full dynamic model.
+  The 13 non-avocado package scopes are explicitly acknowledged engineering
+  scenarios, not transfers of the original package validation. Require measured
+  free headspace, reject scavenging, enforce temperature/gas/study-time limits
+  and stop without clamping at unsupported states. Range-derived oxygen
+  requires an explicit RQ assumption and range-only package runs remain near-air
+  because those sources have no gas-response equation. Conference pear requires
+  measured tissue density and a named storage stage; its package balance is an
+  exploratory perforation-only use of static physiological rates, not the
+  paper's dynamic enzyme-state or package-validated model.
 - Missing/censored evidence and unsupported conditions stay unavailable, never
   zero or fitted replicates. No archive/PDF mirrors or runtime source requests.
   Keep source units, gas basis and caveats visible; read `docs/MODEL_SCIENCE.md`

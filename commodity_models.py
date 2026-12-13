@@ -4,7 +4,7 @@ import json
 import math
 from pathlib import Path
 
-from package_balance import step
+from package_balance import step, step_with_film, step_with_variable_headspace
 from published_models import evaluate_published
 
 ROOT = Path(__file__).parent
@@ -86,11 +86,11 @@ def evaluate_research_evidence(commodity, temperature):
 
 def evaluate_rate(commodity, temperature, *, oxygen=0.209, co2=0.0004,
                   rq=None, rq_provenance=None, stage=None, density=None,
-                  elapsed_h=0, experimental=False):
+                  elapsed_h=0, experimental=False, package_mode=False):
     """Return app-unit rates without claiming a common source gas-volume state."""
     model = model_for(commodity)
-    if not isinstance(experimental, bool):
-        raise ValueError("Experimental permission must be an explicit boolean.")
+    if not isinstance(experimental, bool) or not isinstance(package_mode, bool):
+        raise ValueError("Scenario permissions must be explicit booleans.")
     family = model["family"]
     for value, name in ((temperature, "Temperature"), (oxygen, "Oxygen"), (co2, "CO₂"), (elapsed_h, "Elapsed hours")):
         finite(value, name)
@@ -103,7 +103,12 @@ def evaluate_rate(commodity, temperature, *, oxygen=0.209, co2=0.0004,
     in_air = 0.20 <= oxygen <= 0.21 and 0 <= co2 <= 0.001
     if family == "range":
         if not in_air:
-            raise ValueError("Air-reference rates do not establish modified-atmosphere behavior; case stopped at the air-domain boundary.")
+            screening = (model.get("package_screening") or REGISTRY.get("package_screening_defaults", {}).get("range", {})) if package_mode else {}
+            oxygen_bounds, co2_bounds = screening.get("oxygen"), screening.get("carbon_dioxide")
+            if (not package_mode or not experimental or not oxygen_bounds or not co2_bounds
+                    or not oxygen_bounds[0] <= oxygen <= oxygen_bounds[1]
+                    or not co2_bounds[0] <= co2 <= co2_bounds[1]):
+                raise ValueError("Range-based package scenario reached its configured gas-screening boundary; air-reference rates do not supply a gas-response equation.")
         rq_was_provided = rq is not None
         rq = 1.0 if rq is None else rq
         if finite(rq, "RQ") <= 0:
@@ -122,17 +127,31 @@ def evaluate_rate(commodity, temperature, *, oxygen=0.209, co2=0.0004,
     else:
         if family == "pear_static":
             if not in_air:
-                raise ValueError("Conference pear static evaluation is restricted to nominal air.")
+                screening = model.get("package_screening", {}) if package_mode else {}
+                oxygen_bounds, co2_bounds = screening.get("oxygen"), screening.get("carbon_dioxide")
+                if (not package_mode or not experimental or not oxygen_bounds or not co2_bounds
+                        or not oxygen_bounds[0] <= oxygen <= oxygen_bounds[1]
+                        or not co2_bounds[0] <= co2 <= co2_bounds[1]):
+                    raise ValueError("Conference pear static rates are restricted to nominal air and the selected package screening limits.")
             if stage == "harvest" and abs(temperature - 18) > 1e-8:
                 raise ValueError("Harvest-stage pear ethylene is supported at 18 °C in air only.")
         elif not in_air:
             if not experimental:
                 raise ValueError("Alternate-gas predictions require an explicitly acknowledged exploratory scenario.")
-            if not (model["screening_o2"][0] <= oxygen <= model["screening_o2"][1]
-                    and model["screening_co2"][0] <= co2 <= model["screening_co2"][1]):
+            if package_mode:
+                screening = model.get("package_screening", {})
+                oxygen_bounds = screening.get("oxygen", model.get("screening_o2"))
+                co2_bounds = screening.get("carbon_dioxide", model.get("screening_co2"))
+            else:
+                oxygen_bounds, co2_bounds = model.get("screening_o2"), model.get("screening_co2")
+            if (not oxygen_bounds or not co2_bounds
+                    or not oxygen_bounds[0] <= oxygen <= oxygen_bounds[1]
+                    or not co2_bounds[0] <= co2 <= co2_bounds[1]):
                 raise ValueError("Exploratory gas-screening boundary reached; these limits are not published calibration endpoints.")
-        if elapsed_h > model.get("max_package_hours", math.inf) + 1e-9:
+        if not package_mode and elapsed_h > model.get("max_package_hours", math.inf) + 1e-9:
             raise ValueError(f"Elapsed time exceeds the {model['max_package_hours']:g}-hour rate-study window; shorten the journey. No physiological aging model is available.")
+        if package_mode and elapsed_h > model.get("package_validation_hours", math.inf) + 1e-9:
+            raise ValueError(f"Elapsed time exceeds the {model['package_validation_hours']:g}-hour published package-use window.")
         rates = evaluate_published(model, temperature, oxygen, co2, stage, density)
         bounds = {key: [value, value] for key, value in rates.items()}
         rq = rates["co2"] / rates["o2"] if rates["o2"] > 0 else None
@@ -146,6 +165,8 @@ def validate_case(params):
     if any(key in params for key in ("ModelCoefficients", "Registry", "Capability", "package_model")):
         raise ValueError("Scientific coefficients and capabilities are server-owned.")
     model = model_for(params.get("Commodity"))
+    if "HeadspaceMode" in params and (params["Commodity"] != "banana" or params.get("ScenarioMode") != "exploratory"):
+        raise ValueError("Headspace mode requires a banana package.")
     if model["family"] in ("legacy", "reference"):
         raise ValueError("This is not an enabled complete-rate model.")
     mode = params.get("ScenarioMode", "rates")
@@ -189,6 +210,29 @@ def validate_case(params):
         count = finite(params.get("NumberofPerfo"), "Perforations")
         if not 0 <= diameter <= 900 or not 0 <= count <= 200 or int(count) != count:
             raise ValueError("Invalid perforation geometry.")
+        transport_key = model.get("package_transport_key")
+        if transport_key:
+            transport = REGISTRY.get("package_transports", {}).get(transport_key)
+            material = params.get("FilmMaterial", "PP")
+            if not isinstance(transport, dict) or material not in transport.get("materials", {}):
+                raise ValueError("Select PP or LDPE for this published package-transport model.")
+            if transport.get("variable_headspace"):
+                if params.setdefault("HeadspaceMode", "vented") not in ("vented", "flexible"):
+                    raise ValueError("Invalid headspace mode.")
+                defaults = transport.get("nitrogen_film_permeability_ratio_of_oxygen", {})
+                ratio = finite(params.get("NitrogenFilmPermeabilityRatio", defaults.get(material)),
+                               "Nitrogen-to-oxygen film permeability ratio")
+                if not 0 <= ratio <= 5:
+                    raise ValueError("Nitrogen-to-oxygen film permeability ratio must be from 0 to 5.")
+                params["NitrogenFilmPermeabilityRatio"] = ratio
+                if "NitrogenPermeabilityRatio" in params:
+                    raise ValueError("Reload the page: the nitrogen film control has been updated.")
+            elif "NitrogenFilmPermeabilityRatio" in params or "NitrogenPermeabilityRatio" in params:
+                raise ValueError("Nitrogen film permeability is used only by the variable-headspace package model.")
+        elif "FilmMaterial" in params:
+            raise ValueError("Film material is available only for models with published film coefficients.")
+        elif "NitrogenFilmPermeabilityRatio" in params or "NitrogenPermeabilityRatio" in params:
+            raise ValueError("Nitrogen film permeability is available only for the variable-headspace package model.")
     from calculations import validate_temperature_profile
     validate_temperature_profile(params)
     return model
@@ -225,6 +269,8 @@ def simulate_case(params):
     if not package:
         indices = sorted(set(indices) | {point["day"] * 86400 for point in profile})
     state = {"o2": params.get("OxygenFraction", 0.209), "co2": params.get("CO2Fraction", 0.0004), "ethylene": 0.0}
+    if package and model.get("package_transport_key") and REGISTRY["package_transports"][model["package_transport_key"]].get("variable_headspace"):
+        state["headspace_l"] = params["FreeHeadspaceL"]
     rows, rate_rows, warnings = [], [], set()
     valid, stopped_at, sample = True, None, 0
     minimum, maximum, auc, previous = [math.inf]*3, [-math.inf]*3, [0.0]*3, None
@@ -238,11 +284,13 @@ def simulate_case(params):
         return evaluate_rate(params["Commodity"], temperature, oxygen=state["o2"], co2=state["co2"],
                              rq=rq_value, rq_provenance=rq_provenance,
                              stage=params.get("Stage"), density=params.get("Density"),
-                             elapsed_h=day * 24, experimental=package)
+                             elapsed_h=day * 24, experimental=package, package_mode=package)
 
     def capture(day, temperature, rates, error=None):
         row = [day, state["o2"]*100, state["co2"]*100, state["ethylene"]] if package else [day, *(rates[key] if rates else None for key in ("o2", "co2", "ethylene"))]
         detail = {"day": day, "temperature": temperature, **(rates or {"o2": None, "co2": None, "ethylene": None, "rq": None, "rq_status": "unavailable", "bounds": {}}), "status": "invalid" if error else "valid", "reason": error or ""}
+        if package:
+            detail["headspace_l"] = state.get("headspace_l", params["FreeHeadspaceL"])
         return row, detail
 
     # Rates are sampled directly. Packages integrate every second; never increase dt.
@@ -267,16 +315,34 @@ def simulate_case(params):
         if package:
             values = row[1:]
             for column, value in enumerate(values):
-                if value < minimum[column]: minimum[column], extrema[(column, "min")] = value, (row, detail)
-                if value > maximum[column]: maximum[column], extrema[(column, "max")] = value, (row, detail)
+                # Keep exact extrema for the summary, even on flat plateaus.
+                if value < minimum[column]:
+                    minimum[column], extrema[(column, "min")] = value, (row, detail)
+                if value > maximum[column]:
+                    maximum[column], extrema[(column, "max")] = value, (row, detail)
                 if previous is not None: auc[column] += (previous[column] + value) / 7200
             previous, last_rates = values, current_rates
             if index < steps:
                 try:
-                    next_state = step(state, current_rates, params["Wp"], params["FreeHeadspaceL"], temperature,
-                                      params["Perforationdiamicron"], params["NumberofPerfo"])
+                    transport_key = model.get("package_transport_key")
+                    if transport_key:
+                        transport = REGISTRY["package_transports"][transport_key]
+                        if transport.get("variable_headspace"):
+                            next_state = step_with_variable_headspace(
+                                state, current_rates, params["Wp"], state["headspace_l"], temperature,
+                                params["Perforationdiamicron"], params["NumberofPerfo"], transport,
+                                params.get("FilmMaterial", "PP"), params["NitrogenFilmPermeabilityRatio"],
+                                pressure_balanced=params["HeadspaceMode"] == "vented")
+                        else:
+                            next_state = step_with_film(
+                                state, current_rates, params["Wp"], params["FreeHeadspaceL"], temperature,
+                                params["Perforationdiamicron"], params["NumberofPerfo"], transport,
+                                params.get("FilmMaterial", "PP"))
+                    else:
+                        next_state = step(state, current_rates, params["Wp"], params["FreeHeadspaceL"], temperature,
+                                          params["Perforationdiamicron"], params["NumberofPerfo"])
                     # Check gas validity before accepting the next state; no clipping or anoxic continuation.
-                    evaluate_rate(params["Commodity"], temperature, oxygen=next_state["o2"], co2=next_state["co2"], rq=rq_value, rq_provenance=rq_provenance, stage=params.get("Stage"), density=params.get("Density"), elapsed_h=(index+1)/3600, experimental=True)
+                    evaluate_rate(params["Commodity"], temperature, oxygen=next_state["o2"], co2=next_state["co2"], rq=rq_value, rq_provenance=rq_provenance, stage=params.get("Stage"), density=params.get("Density"), elapsed_h=(index+1)/3600, experimental=True, package_mode=True)
                     state = next_state
                 except ValueError as exc:
                     valid, stopped_at = False, (index + 1) / 86400
@@ -285,7 +351,10 @@ def simulate_case(params):
                     break
     if package:
         merged = {row[0]: (row, detail) for row, detail in zip(rows, rate_rows)}
-        for row, detail in extrema.values(): merged[row[0]] = (row, detail)
+        for (column, _), (row, detail) in extrema.items():
+            # Avoid inserting an arbitrary extra timestamp on an already sampled plateau.
+            if not any(abs(sampled[column + 1] - row[column + 1]) <= 1e-8 for sampled in rows):
+                merged[row[0]] = (row, detail)
         rows, rate_rows = map(list, zip(*sorted(merged.values(), key=lambda pair: pair[0][0])))
     metadata = copy.deepcopy(model)
     metadata.update(id=params["Commodity"], version=REGISTRY["version"], name=DATA[params["Commodity"]]["name"])
@@ -294,13 +363,35 @@ def simulate_case(params):
         metadata["native_units"] = "CO₂ mL/kg/h; ethylene µL/kg/h; O₂ derived on an equivalent gas-volume basis using explicit RQ."
     if package:
         metadata["package_balance_basis"] = copy.deepcopy(REGISTRY["package_balance_basis"])
-        metadata["engineering"] = (REGISTRY["package_balance_basis"]["notice"]
-                                    + " Scavenger is disabled; source-package validation is not claimed.")
+        transport_key = model.get("package_transport_key")
+        if transport_key:
+            metadata["package_transport"] = copy.deepcopy(REGISTRY["package_transports"][transport_key])
+            film = metadata["package_transport"]
+            basis = metadata["package_balance_basis"]
+            basis["pressure_kpa"] = film["pressure_atm"] * 101.325
+            basis["notice"] = "Film transfer assumes 0.74 atm and 12 °C coefficients; biological rates follow the temperature profile."
+            if film.get("variable_headspace"):
+                method = ("Pressure-balanced bulk flow through open perforations." if
+                          params["HeadspaceMode"] == "vented" and params["NumberofPerfo"] and params["Perforationdiamicron"]
+                          else "Flexible headspace without bulk flow.")
+                metadata["engineering"] = " ".join((basis["notice"], method, film["nitrogen_note"]))
+            else:
+                metadata["engineering"] = basis["notice"] + " Fixed nominal headspace; PP or LDPE film and perforation transfer."
+        elif model["family"] == "range":
+            metadata["engineering"] = (REGISTRY["package_balance_basis"]["notice"] + " Package gases use bounded air-reference rate midpoints held constant with gas composition; the reference data contain no gas-response equation. "
+                                        "The configured oxygen/carbon-dioxide screening limits stop the run; these are not calibration limits. Perforation-only transfer and fixed biology are engineering assumptions; scavenger is disabled.")
+        elif model["family"] == "pear_static":
+            metadata["engineering"] = (REGISTRY["package_balance_basis"]["notice"] + " Stage-specific Conference pear static rates are used in an exploratory perforation-only package balance. "
+                                        "The run stops at the source-scoped near-air gas limits; this is not the paper's full dynamic enzyme or package-validated model. Scavenger is disabled.")
+        else:
+            metadata["engineering"] = (REGISTRY["package_balance_basis"]["notice"]
+                                        + " Scavenger is disabled; source-package validation is not claimed.")
     return {"kind": "package" if package else "rates", "valid": valid, "model": metadata, "params": copy.deepcopy(params),
             "rows": rows, "rate_rows": rate_rows, "warnings": sorted(warnings), "stopped_at": stopped_at,
             "summary": {"steps": steps if not package or valid else math.floor(stopped_at*86400), "end_rates": last_rates,
                         "minimum": [value if math.isfinite(value) else None for value in minimum] if package else None,
-                        "maximum": [value if math.isfinite(value) else None for value in maximum] if package else None, "auc_hours": auc if package else None}}
+                        "maximum": [value if math.isfinite(value) else None for value in maximum] if package else None, "auc_hours": auc if package else None,
+                        "end_headspace_l": state.get("headspace_l", params.get("FreeHeadspaceL")) if package else None}}
 
 
 def parse_case(values):
@@ -308,11 +399,13 @@ def parse_case(values):
     commodity = values.get("Commodity")
     model_for(commodity)
     params = {"Commodity": commodity, "ScenarioMode": values.get("ScenarioMode", "rates")}
+    if "HeadspaceMode" in values:
+        params["HeadspaceMode"] = values["HeadspaceMode"]
     for key in ("ModelCoefficients", "Registry", "Capability", "package_model", "ModelId"):
         if key in values:
             params[key] = values[key]
     defaults = {"Perforationdiamicron": 0, "NumberofPerfo": 0, "mryan": 0, "OxygenFraction": 0.209, "CO2Fraction": 0.0004}
-    for key in ("Wp", "StorageTemperature", "Test_days", *defaults, "RQ", "Density", "FreeHeadspaceL"):
+    for key in ("Wp", "StorageTemperature", "Test_days", *defaults, "RQ", "Density", "FreeHeadspaceL", "NitrogenFilmPermeabilityRatio", "NitrogenPermeabilityRatio"):
         raw = values.get(key, defaults.get(key))
         if raw is not None and raw != "":
             try:
@@ -328,6 +421,19 @@ def parse_case(values):
         params["RQProvenance"] = supplied_provenance
     if "Stage" in values:
         params["Stage"] = values["Stage"]
+    transport_key = model_for(commodity).get("package_transport_key")
+    if "FilmMaterial" in values and values["FilmMaterial"] != "":
+        params["FilmMaterial"] = values["FilmMaterial"]
+    if params["ScenarioMode"] == "exploratory" and transport_key:
+        params.setdefault("FilmMaterial", "PP")
+        transport = REGISTRY.get("package_transports", {}).get(transport_key, {})
+        if transport.get("variable_headspace"):
+            defaults = transport.get("nitrogen_film_permeability_ratio_of_oxygen", {})
+            params.setdefault("NitrogenFilmPermeabilityRatio", defaults.get(params["FilmMaterial"]))
+    elif "NitrogenFilmPermeabilityRatio" in params or "NitrogenPermeabilityRatio" in params:
+        raise ValueError("Nitrogen film permeability is available only for the variable-headspace package model.")
+    if params["ScenarioMode"] != "exploratory" and ("FilmMaterial" in params or "NitrogenFilmPermeabilityRatio" in params or "NitrogenPermeabilityRatio" in params):
+        raise ValueError("Package film settings are only valid for exploratory package scenarios.")
     raw_ack = values.get("EngineeringAcknowledged", False)
     if raw_ack not in (True, False, "true", "false", "on", "1", "0", ""):
         raise ValueError("Invalid engineering acknowledgement.")

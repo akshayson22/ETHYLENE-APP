@@ -82,11 +82,38 @@ const path=require('node:path');
         assert.equal(await page.locator('#modelResults .metric-card').count(),4);
         assert.equal(await page.locator('#modelResults svg').count(),2);
         assert.ok(!await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),`Overflow ${id}/${width}`);
+        await page.locator('#modelScenarioMode').selectOption('exploratory');
+        if(model.package_presets){
+          await page.locator('#modelPackagePreset').selectOption(id+'-pp');
+          await page.getByRole('button',{name:'Load package case'}).click();
+          assert.equal(await page.locator('[name="Test_days"]').inputValue(),'8');
+          assert.equal(await page.locator('[name="StorageTemperature"]').inputValue(),'12');
+        }else{
+          await page.locator('#modelHeadspace').fill('2');
+        }
+        await page.locator('[name="Test_days"]').fill('0.001');
+        await page.locator('#modelEngineeringAcknowledged').check();
+        await page.getByRole('button',{name:'Update Plots',exact:true}).click();
+        await page.waitForFunction(()=>!document.querySelector('#exportCsv').disabled);
+        assert.match(await page.locator('#modelResults').innerText(),/Last supported package state/);
+        assert.equal(await page.locator('#modelResults svg').count(),2);
+        assert.ok(!await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),`Package overflow ${id}/${width}`);
+        const download=page.waitForEvent('download');
+        await page.locator('#exportCsv').click();
+        let csv='';
+        for await(const chunk of await (await download).createReadStream())csv+=chunk.toString();
+        const rows=csv.trim().split(/\r?\n/);
+        assert.ok(rows.length>2 && rows[1].startsWith(id+','));
+        const gases=rows.slice(1).map(row=>row.match(/,([\d.e+-]+),([\d.e+-]+),([\d.e+-]+),valid,/i));
+        for(const gas of [1,2,3]){
+          assert.ok(gases.every(point=>point&&Number.isFinite(Number(point[gas]))));
+          assert.notEqual(gases[0][gas],gases.at(-1)[gas],id+' gas '+gas);
+        }
         enabled++;
       }
       assert.ok(enabled>0,'No scientific rate models exercised');
       assert.equal(posts,0);assert.deepEqual(errors,[]);
-      console.log(`PASS ${width}: ${enabled} enabled scientific scopes, supported rates, four gas/RQ cards, responsive plots; zero POSTs`);
+      console.log(`PASS ${width}: ${enabled} rate and package scopes, responsive plots, three gas trajectories in CSV; zero POSTs`);
       await context.close();
     }
   }finally{await browser.close();}

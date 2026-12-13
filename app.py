@@ -156,7 +156,7 @@ def index():
             fields["TemperatureProfile"] = request.form.get("TemperatureProfile", "").strip()
             fields["TemperatureInterpolation"] = request.form.get("TemperatureInterpolation", "linear").strip()
             fields["Commodity"] = request.form.get("Commodity", "avocado").strip()
-            for name in ("ScenarioMode", "OxygenFraction", "CO2Fraction", "RQ", "Stage", "Density", "FreeHeadspaceL", "EngineeringAcknowledged", "ModelId", "ModelCoefficients", "Registry", "Capability", "package_model"):
+            for name in ("ScenarioMode", "OxygenFraction", "CO2Fraction", "RQ", "Stage", "Density", "FreeHeadspaceL", "HeadspaceMode", "FilmMaterial", "NitrogenFilmPermeabilityRatio", "NitrogenPermeabilityRatio", "EngineeringAcknowledged", "ModelId", "ModelCoefficients", "Registry", "Capability", "package_model"):
                 if name in request.form:
                     fields[name] = request.form.get(name, "").strip()
 
