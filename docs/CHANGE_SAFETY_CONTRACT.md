@@ -1,5 +1,10 @@
 # Change-safety contract
 
+Run node tools/commodity_acceptance.cjs against the local URL after changes
+to the selector or evidence. Check each catalog ID with the methods panel open,
+including restored form values. Never carry a previous model's plots, links
+or exports into a different selection. Keep the footer commodity-neutral.
+
 December 2026 temperature-profile extension is owner-authorized: evaluate the
 same temperature-dependent coefficients each second using bounded profile
 interpolation, including scavenger decay. The owner-requested smooth UI uses

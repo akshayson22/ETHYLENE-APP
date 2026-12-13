@@ -1,5 +1,10 @@
 # Supplied gas-model evidence: offline screening audit
 
+Follow-up (13 December 2026): see MODEL_SCIENCE.md for the publication
+cross-check. The read-only tools/check_registry_archive.py accepts the ZIP
+directly. It compares banana, feijoa and static pear coefficients plus mango,
+guava and plum data; it excludes the differently sourced Hass parameter set.
+
 Audit date: 12 December 2026. This document records the supplied archive and
 the evidence-screening decisions, not a claim that every candidate is enabled.
 The production scientific registry owns final capabilities and model domains.

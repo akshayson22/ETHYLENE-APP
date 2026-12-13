@@ -32,6 +32,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if(auto.checked) timer=setTimeout(run,350);
   }
   function run() {
+    commodityUI.reconcile();
     clearTimeout(timer);
     if(!form.checkValidity()) {setStatus("Complete the inputs within their supported ranges.");return;}
     if(commodityUI.isReference()) {
@@ -49,7 +50,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     try {if(!worker)worker=new Worker(form.dataset.workerUrl);}catch{unavailable();return;}
     worker.onmessage=event=>{
-      if(event.data.id!==generation)return;
+      if(event.data.id!==generation||commodityUI.reconcile())return;
       region.setAttribute("aria-busy","false");
       if(event.data.error){setStatus(event.data.error);return;}
       result=event.data.result;region.classList.remove("is-stale");render();
@@ -148,6 +149,7 @@ document.addEventListener("DOMContentLoaded", () => {
     input.value=Number(Math.max(field.ui_min??field.min,Math.min(field.max??Infinity,value)).toPrecision(12));syncSlider(field);temperatureEditor.sync(field.name);queue();
   }));
   form.addEventListener("submit",event=>{
+    commodityUI.reconcile();
     if((!window.Worker || localUnavailable)&&!commodityUI.isReference())return;
     event.preventDefault();
     if(event.submitter?.name==="reset") {
@@ -163,22 +165,36 @@ document.addEventListener("DOMContentLoaded", () => {
   function example() {invalidate("Loading illustrative example…");spec.forEach(p=>{form.elements[p.name].value=p.default;syncSlider(p);});commodityUI.reset();modelUI.reset();temperatureEditor.reset();if(auto.checked)run();}
   document.querySelector("#loadExample").addEventListener("click",example);
   csvButton.addEventListener("click",()=>{
-    if(!result)return;
+    if(commodityUI.reconcile()||!result)return;
     const temperatureCurve=result.params.TemperatureProfile?window.TemperatureInterpolation.prepare(result.params.TemperatureProfile,result.params.TemperatureInterpolation??'linear'):null;
     function temperatureAt(day){return temperatureCurve?temperatureCurve.at(day):result.params.StorageTemperature;}
     const text=result.kind==='rates'||result.kind==='package'?modelUI.csv(result):result.kind==='reference'?`# ${result.metadata.name}; reference air rates; ${result.metadata.source}\n# CO2: mL/kg/h; C2H4: uL/kg/h; blanks: unavailable; ranges are not confidence intervals\ntime_days,temperature_c,co2_low,co2_high,ethylene_low,ethylene_high\n`+result.rows.map(row=>row.map(value=>value??'').join(',')).join('\n'):"time_days,oxygen_percent,co2_percent,ethylene_ppm,temperature_c\n"+result.rows.map(row=>[...row,temperatureAt(row[0])].join(",")).join("\n");
     const url=URL.createObjectURL(new Blob([text],{type:"text/csv;charset=utf-8"}));const a=el("a");a.href=url;a.download=result.model?`${result.model.id}-${result.kind}.csv`:result.kind==='reference'?`${result.commodityId}-reference-air-rates.csv`:"ethylene-sampled-results.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     setStatus(`Downloaded ${result.rows.length} sampled rows${result.model?' · model, units, validity and source metadata included':result.kind==='reference'?' · reference ranges with source citation':', not the full one-second series'}.`);
   });
-  copyButton.addEventListener("click",async()=>{if(!result)return;try{const inputs=spec.map(p=>`${p.label}: ${result.params[p.name]} ${p.unit}`);const text=result.kind==='rates'||result.kind==='package'?modelUI.copy(result):result.kind==='reference'?[`${result.metadata.name} · reference air rates, not package gases`,result.metadata.note,`Duration: ${result.params.Test_days} days`,result.metadata.source].join('\n'):["One-second published avocado simulation",...inputs,...result.summary.gases.map(g=>`${g.label}: ${fmt(g.end)} ${g.unit} (end of window; ${g.settled?"stable tail":"not settled"})`),'Source: https://doi.org/10.1016/j.postharvbio.2023.112734'].join("\n");await navigator.clipboard.writeText(text);setStatus("Summary copied to clipboard.");}catch{setStatus("Clipboard unavailable. Use Download CSV instead.");}});
+  copyButton.addEventListener("click",async()=>{if(commodityUI.reconcile()||!result)return;try{const inputs=spec.map(p=>`${p.label}: ${result.params[p.name]} ${p.unit}`);const text=result.kind==='rates'||result.kind==='package'?modelUI.copy(result):result.kind==='reference'?[`${result.metadata.name} · reference air rates, not package gases`,result.metadata.note,`Duration: ${result.params.Test_days} days`,result.metadata.source].join('\n'):["One-second published avocado simulation",...inputs,...result.summary.gases.map(g=>`${g.label}: ${fmt(g.end)} ${g.unit} (end of window; ${g.settled?"stable tail":"not settled"})`),'Source: https://doi.org/10.1016/j.postharvbio.2023.112734'].join("\n");await navigator.clipboard.writeText(text);setStatus("Summary copied to clipboard.");}catch{setStatus("Clipboard unavailable. Use Download CSV instead.");}});
   const resize=()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(result)render();},100);};
   const observer=window.ResizeObserver?new ResizeObserver(resize):null;
   if(observer)observer.observe(region);else window.addEventListener("resize",resize);
   window.addEventListener("pagehide",()=>{worker?.terminate();worker=null;clearTimeout(timer);clearTimeout(resizeTimer);observer?.disconnect();region.setAttribute("aria-busy","false");});
-  window.addEventListener("pageshow",event=>{if(event.persisted){observer?.observe(region);if(auto.checked && !result)queue();}});
+  // Form restoration can occur after DOMContentLoaded without a change event.
+  window.addEventListener('pageshow',event=>{
+    if(event.persisted)observer?.observe(region);
+    requestAnimationFrame(()=>{
+      if(!commodityUI.reconcile()&&event.persisted&&auto.checked&&!result)queue();
+    });
+  });
+  window.addEventListener('focus',commodityUI.reconcile);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)commodityUI.reconcile();});
   temperatureEditor.restore();
   const serverModel=document.querySelector('#serverModelResult');
-  if(serverModel){result=JSON.parse(serverModel.textContent);modelUI.restore(result.params);engineeringControls();render();csvButton.disabled=copyButton.disabled=!result.valid;}
+  if(serverModel){
+    const restored=JSON.parse(serverModel.textContent);
+    if(restored.params.Commodity===commodityUI.selected().id){
+      result=restored;modelUI.restore(result.params);engineeringControls();render();
+      csvButton.disabled=copyButton.disabled=!result.valid;
+    }else document.querySelector('#modelResults').replaceChildren();
+  }
   if(window.Worker) {
     if(spec.every(p=>form.elements[p.name].value==="")) example();else queue();
   } else {auto.checked=false;auto.disabled=true;setStatus("Local workers are unavailable. Update Plots uses the server fallback.");}

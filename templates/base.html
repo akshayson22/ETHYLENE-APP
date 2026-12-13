@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#005caa">
-  <meta name="description" content="Explore avocado package gases and cited respiration and ethylene reference rates for 20 fresh commodities.">
+  <meta name="description" content="Explore fresh produce respiration, ethylene production and package gases with commodity-specific equations and sources.">
   <title>Ethylene Simulation · Fresh Produce</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/simulator-mark.svg', v=asset_version) }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v=asset_version) }}">
@@ -13,6 +13,7 @@
   <script defer src="{{ url_for('static', filename='js/temperature-profile.js', v=asset_version) }}"></script>
   <script defer src="{{ url_for('static', filename='js/commodity-rates.js', v=asset_version) }}"></script>
   <script defer src="{{ url_for('static', filename='js/commodity-evidence.js', v=asset_version) }}"></script>
+  <script defer src="{{ url_for('static', filename='js/model-methods.js', v=asset_version) }}"></script>
   <script defer src="{{ url_for('static', filename='js/commodity-ui.js', v=asset_version) }}"></script>
   <script defer src="{{ url_for('static', filename='js/model-ui.js', v=asset_version) }}"></script>
   <script defer src="{{ url_for('static', filename='js/script.js', v=asset_version) }}"></script>
@@ -40,7 +41,7 @@
   <footer class="site-footer">
     <div class="footer-inner">
       <div><strong>Explore packaging scenarios</strong><p>Compare temperature profiles, package settings and gas changes over time.</p></div>
-      <a href="https://doi.org/10.1016/j.postharvbio.2023.112734" target="_blank" rel="noopener noreferrer" class="publication-link">Published model · 2024 <span aria-hidden="true">↗</span><small>Postharvest Biology and Technology, 209, 112734</small></a>
+      <a href="#sourceReferences" class="publication-link">Explore the science ↑<small>Selected sources, equations and units</small></a>
     </div>
   </footer>
 </body>

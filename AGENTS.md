@@ -1,5 +1,9 @@
 # Repository engineering rules
 
+- Keep static/js/model-methods.js synchronized with worker and server equations.
+  Bind citations to commodity IDs, not display names. Test restored selections
+  and open-panel switches with tools/commodity_acceptance.cjs.
+
 - Preserve the published ethylene, oxygen, carbon-dioxide, perforation, respiration, scavenger, and time-step equations unless explicitly requested.
 - Variable temperature is an explicitly requested scenario extension: keep Python
   and worker interpolation/coefficient evaluation aligned per second,

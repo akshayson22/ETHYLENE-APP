@@ -736,6 +736,17 @@ svg {
   margin-top: 12px;
   line-height: 1.6;
 }
+#modelMethods, #methodBody { min-width: 0; overflow-wrap: anywhere; }
+#methodBody { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; line-height: 1.55; }
+#methodBody h3 { margin-top: 1rem; }
+#methodBody code {
+  white-space: pre-wrap;
+  padding: .8rem 1rem;
+  background: #f3f8fc;
+  color: #123952;
+  border-left: 3px solid #0064ac;
+  font-size: .92em;
+}
 .guide-card {
   margin-top: 2px;
   overflow: hidden;

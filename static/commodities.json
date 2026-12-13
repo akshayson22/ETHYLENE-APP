@@ -1,15 +1,15 @@
 {
-  "version": "2026-12-12.2",
-  "reviewed_on": "2026-12-12",
+  "version": "2026-12-13.1",
+  "reviewed_on": "2026-12-13",
   "publisher": "UC Davis Postharvest Research and Extension Center",
   "source_base": "https://postharvest.ucdavis.edu/produce-facts-sheets/",
   "model_source": "https://doi.org/10.1016/j.postharvbio.2023.112734",
   "model_pdf": "https://d-nb.info/135339462X/34",
   "units": {"respiration": "mL CO₂ kg⁻¹ h⁻¹", "ethylene": "µL C₂H₄ kg⁻¹ h⁻¹"},
   "commodities": [
-    {"id":"avocado","name":"Avocado","icon":"🥑","source":"avocado","package_model":true,"respiration":[[5,10,25],[10,25,80],[20,40,150]],"ethylene":[],"note":"Published package kinetics are avocado-specific. Reference respiration spans maturity and cultivar; ripening ethylene exceeds 100 µL/kg/h at 20 °C, not a finite temperature curve."},
+    {"id":"avocado","name":"Avocado","icon":"🥑","source":"avocado","package_model":true,"respiration":[[5,10,25],[10,25,80],[20,40,150]],"ethylene":[],"note":"The package model uses Hass avocado kinetics; CO₂ is estimated using an assumed respiratory quotient. Reference respiration spans maturity and cultivar; ripening ethylene exceeds 100 µL/kg/h at 20 °C, not a finite temperature curve."},
     {"id":"apple","name":"Apple · Red Delicious","icon":"🍎","source":"apple-red-delicious","respiration":[[0,2,5],[5,3,7],[10,5,10],[20,12,25]],"ethylene":[[0,1,10],[5,2,20],[10,5,40],[20,20,125]],"note":"Red Delicious reference, not a calibration for every apple cultivar or maturity."},
-    {"id":"banana","name":"Banana · Cavendish","icon":"🍌","source":"banana","respiration":[[13,10,30],[15,12,40],[18,15,60],[20,20,70]],"ethylene":[[13,0.1,2],[15,0.2,5],[18,0.2,8],[20,0.3,10]],"note":"Lower and upper ranges span mature-green and ripening fruit. No extrapolation below 13 °C."},
+    {"id":"banana","name":"Banana · Cavendish","icon":"🍌","source":"banana","respiration":[[13,10,30],[15,12,40],[18,15,60],[20,20,70]],"ethylene":[[13,0.1,2],[15,0.2,5],[18,0.2,8],[20,0.3,10]],"note":"The UC Davis ranges cover mature-green to ripening bananas at 13–20 °C. The separate Cavendish kinetic model covers 12–25 °C."},
     {"id":"mango","name":"Mango","icon":"🥭","source":"mango","respiration":[[10,12,16],[13,15,22],[15,19,28],[20,35,80]],"ethylene":[[10,0.1,0.5],[13,0.2,1],[15,0.3,4],[20,0.5,8]],"note":"Maturity and cultivar affect these ranges; a ripening trajectory is not specified."},
     {"id":"papaya","name":"Papaya","icon":"🍈","source":"papaya","respiration":[[7,3,5],[10,4,6],[13,10,12],[15,15,35]],"ethylene":[[7,0.1,2],[10,0.2,4],[13,0.5,8],[15,1,15]],"note":"Reference range 7–15 °C. Maturity affects the appropriate storage temperature."},
     {"id":"pineapple","name":"Pineapple","icon":"🍍","source":"pineapple","respiration":[[7,2,4],[10,3,5],[13,5,8],[15,8,10],[20,15,20]],"ethylene":[],"note":"Ethylene is reported below 0.2 µL/kg/h at 20 °C; a detection bound is not zero or an exact rate."},
@@ -33,7 +33,7 @@
     {"id":"persimmon","name":"Persimmon","icon":"🍊","source":"persimmon","respiration":[[0,2,4],[20,10,12]],"ethylene":[[20,0.1,0.5]],"note":"Respiration has two temperature anchors. The source prints ethylene >0.1 at 0 °C, so that open bound is not used as a finite rate; only 20 °C has a finite ethylene range."},
     {"id":"pomegranate","name":"Pomegranate · whole fruit","icon":"🔴","source":"pomegranate","respiration":[[5,2,4],[8,4,6],[10,4,8],[20,8,18]],"ethylene":[],"note":"Whole-fruit reference updated November 2026, not an aril model. Ethylene is reported below 0.1 at 10 °C or lower and below 0.2 at 20 °C; censored limits are not exact rates."},
     {"id":"guava","name":"Guava · Paluma study evidence","icon":"🍈","source":"guava","source_url":"https://revistas.usp.br/sa/en/article/view/22100","respiration":[],"ethylene":[],"note":"Bron et al. (2005), dark-green Paluma, measured at 12, 36, 84 and 156 h. Low-temperature ethylene summaries are from 84 h, whereas the 21 °C endpoint is from 156 h. No joint temperature curve is inferred from mismatched ages; native molar data and chilling/heat-stress limitations require separate review."},
-    {"id":"feijoa","name":"Feijoa · published model scope","icon":"🟢","source":"feijoa","respiration":[],"ethylene":[],"note":"Castellanos et al. (2017) whole-feijoa scope, separate from avocado. Scientific-model availability is controlled by the verified model registry. The UC Davis 20 °C climacteric minimum and maximum are stages, not separate temperature points."},
+    {"id":"feijoa","name":"Feijoa · published model scope","icon":"🟢","source":"feijoa","respiration":[],"ethylene":[],"note":"Castellanos et al. (2017) Quimba feijoa kinetics. The UC Davis 20 °C climacteric minimum and maximum are stages, not separate temperature points."},
     {"id":"conference-pear","name":"Pear · Conference study scope","icon":"🍐","source":"pear-anjou-bosc-comice","source_url":"https://doi.org/10.1016/j.postharvbio.2026.114675","respiration":[],"ethylene":[],"note":"Conference pear physiological study with stage-specific tissue-volume-based source terms. This is not Bartlett or Anjou/Bosc/Comice evidence. Scientific-model availability, storage-stage restrictions and conversion requirements are controlled by the verified registry; no full dynamic enzyme model is implied."}
   ]
 }

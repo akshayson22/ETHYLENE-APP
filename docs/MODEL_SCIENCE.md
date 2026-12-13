@@ -1,5 +1,11 @@
 # Model science, coverage and operating limits
 
+The collapsed Model & equations panel describes the active solver, not a
+transcription of the source article. It distinguishes biological rates,
+additional observations, and package engineering. Coefficients and transport
+metadata come from the selected registry entry. Reference-only entries have
+no gas balance. Temperature interpolation is an application method.
+
 Review date: 13 December 2026. Registry version: `2026-12-13.3`.
 `static/commodity-models.json` is the authoritative numerical/capability source;
 `static/commodities.json` supplies institutional reference ranges. This document
@@ -183,6 +189,38 @@ returned sample between runtimes; redundant plateau extrema within 1e-8 of a
 sample are not inserted. Integration and summary extrema retain full precision.
 
 ## Verification versus evidence
+
+### Publication cross-check · 13 December 2026
+
+The 25 UC Davis factsheets behind the finite catalog tables were compared
+with the reference values (not with the outputs of the kinetic models).
+Keep stage, cultivar and qualifier distinctions. In particular, the
+[banana factsheet](https://postharvest.ucdavis.edu/produce-facts-sheets/banana)
+starts at 13 °C while the kinetic model starts at 12 °C.
+
+- [Banana](https://doi.org/10.1111/ijfs.13037) and
+  [feijoa](https://doi.org/10.1080/10942912.2016.1160921): checked MMU respiration
+  and MM ethylene parameter pairs, film permeabilities and hole diffusivities
+  against available publication tables. Keep the two LDPE thicknesses distinct.
+  Nitrogen film ratios are generic assumptions from
+  [Siracusa](https://doi.org/10.1155/2012/302029); not fitted banana parameters.
+- [Conference pear](https://doi.org/10.1016/j.postharvbio.2026.114675):
+  stage maxima and common fermentation, affinity and activation parameters
+  match the reported static subset. Do not mix in stage-specific alternative
+  fermentation values or present these calculations as dynamic ripening.
+- [Hass avocado](https://d-nb.info/135339462X/34): Table 1 reports rounded
+  kinetics in mL, hence the factor of 1000 in the µL ethylene prefactor.
+  The original application uses more digits for activation energies and
+  capacity. RQ 0.85 and threefold CO₂ conductance are application assumptions.
+  Printed equations 5–8 imply an oxygen coefficient 1.008197e-5 vs 1.00909e-5
+  in the solver, and ethylene diffusivity raised to 1.05 (temperature power
+  1.9005 vs 1.81). Both expressions are shown separately. Preserve the legacy
+  numerical contract pending confirmation against the original supplementary
+  implementation; do not claim exact reproduction of the printed equations.
+
+Run `python tools/check_registry_archive.py PATH_TO_ZIP` for coefficient
+and supplementary anchor drift. This does not independently confirm unpublished
+precision, assumptions, or the validity of extrapolation to new experiments.
 
 Software acceptance requires manually computed anchors, unit conversions,
 Python/JS parity, finite JSON, source knots/intermediates, scope isolation,

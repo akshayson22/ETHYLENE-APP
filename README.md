@@ -1,5 +1,10 @@
 # Ethylene Simulation — fresh-produce scenario lab
 
+Select Fresh commodity to switch results and references together. Below the numbers,
+Sources & calculation basis links the selected evidence. Expand Model & equations
+before the Quick guide for formulas, units and assumptions. Banana uses the
+Cavendish study at 12–25 °C; set the whole profile in range before running it.
+
 Explore temperature journeys, published gas-production rates and bounded package
 scenarios. Avocado remains the default and retains the original published
 one-second solver. New commodities use their own reviewed evidence; selecting a

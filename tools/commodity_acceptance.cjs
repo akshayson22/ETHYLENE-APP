@@ -16,6 +16,36 @@ const assert=require('node:assert/strict');
       assert.equal(await page.locator('#commoditySelect option').count(),28);
       const models=await page.locator('#modelRegistry').evaluate(node=>JSON.parse(node.textContent).models);
       const ids=await page.locator('#commoditySelect option').evaluateAll(nodes=>nodes.map(node=>node.value));
+      const methods=page.locator('#modelMethods');
+      assert.equal(await page.locator('footer a[href*="112734"]').count(),0);
+      assert.equal(await methods.evaluate(node=>node.open),false);
+      await methods.locator('summary').click();
+      const catalog=await page.locator('#commodityConfig').evaluate(node=>JSON.parse(node.textContent));
+      for (const item of catalog.commodities) {
+        await page.locator('#commoditySelect').selectOption(item.id);
+        const model=models[item.id];
+        const sources=await page.locator('#sourceReferences a').evaluateAll(nodes=>nodes.map(node=>node.href));
+        assert.ok(sources.includes(model.source?.url||model.source||item.source_url||catalog.source_base+item.source),item.id);
+        assert.ok((await methods.innerText()).includes(item.name));
+        assert.doesNotMatch(await methods.innerText(),/undefined|NaN|\[object Object\]/);
+        assert.equal(await methods.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,item.id);
+        if(item.id!=='avocado')assert.ok(!sources.some(url=>url.includes('112734')));
+        if(item.id!=='avocado')assert.equal(await page.locator('#productionRates a').count(),0);
+      }
+      await page.evaluate(()=>{
+        const select=document.querySelector('#commoditySelect');
+        select.value='avocado';
+        select.dispatchEvent(new Event('input',{bubbles:true}));
+      });
+      assert.match(await methods.innerText(),/Sonawane/);
+      await page.evaluate(()=>{
+        document.querySelector('#commoditySelect').value='banana';
+        window.dispatchEvent(new Event('pageshow'));
+      });
+      await page.waitForFunction(()=>document.querySelector('#methodTitle').textContent.includes('Banana'));
+      assert.match(await methods.innerText(),/Michaelis/);
+      assert.ok(await page.locator('#avocadoResults').isHidden());
+      await methods.locator('summary').click();
       for(const id of ids.filter(id=>models[id].family==='reference')) {
         await page.locator('#commoditySelect').selectOption(id);await ready();
         assert.ok(await page.locator('#referenceResults').isVisible());assert.ok(!await page.locator('#avocadoResults').isVisible());
