@@ -1,6 +1,5 @@
 from pathlib import Path
 import os
-import json
 import threading
 import time
 from collections import OrderedDict, deque
@@ -13,9 +12,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from calculations import run_simulation
 from presentation import PARAMETERS, parse_parameters, summarize
-from commodity_models import REGISTRY, SELECTABLE
-
-COMMODITIES = json.loads((Path(__file__).parent / "static/commodities.json").read_text(encoding="utf-8"))
+from commodity_models import CATALOG, REGISTRY, SELECTABLE
 
 APP_BASE_PATH = os.environ.get("APP_BASE_PATH", "/ethyleneprediction").rstrip("/")
 if APP_BASE_PATH not in {"", "/ethyleneprediction", "/researchapplications/ethyleneprediction"}:
@@ -26,12 +23,23 @@ app = Flask(
     static_url_path=f"{APP_BASE_PATH}/static"
 )
 app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
+# Release switches: add reviewed IDs here, independently of equation visibility.
+app.config.update(EXTRA_PRODUCE=(), SHOW_EQUATIONS=False)
+
+
+def enabled_produce():
+    return SELECTABLE.intersection({"avocado", *app.config["EXTRA_PRODUCE"]})
 
 
 @app.context_processor
 def simulation_controls():
-    return {"parameters": PARAMETERS, "commodity_catalog": COMMODITIES, "model_registry": REGISTRY,
-            "selectable": SELECTABLE, "asset_version": release_sha()}
+    enabled = enabled_produce()
+    catalog = {**CATALOG, "commodities": [c for c in CATALOG["commodities"] if c["id"] in enabled]}
+    registry = {**REGISTRY, "models": {key: REGISTRY["models"][key] for key in enabled}}
+    if len(enabled) == 1:
+        registry["package_transports"] = {}
+    return {"parameters": PARAMETERS, "commodity_catalog": catalog, "model_registry": registry,
+            "avocado_only": len(enabled) == 1, "asset_version": release_sha()}
 
 
 def release_sha():
@@ -156,7 +164,10 @@ def index():
             fields["Test_days"] = request.form.get("Test_days", "").strip()
             fields["TemperatureProfile"] = request.form.get("TemperatureProfile", "").strip()
             fields["TemperatureInterpolation"] = request.form.get("TemperatureInterpolation", "linear").strip()
-            fields["Commodity"] = request.form.get("Commodity", "avocado").strip()
+            commodity = request.form.get("Commodity", "avocado").strip()
+            if commodity not in enabled_produce():
+                return "This produce is currently unavailable. Please reload the simulator.", 400
+            fields["Commodity"] = commodity
             for name in ("ScenarioMode", "OxygenFraction", "CO2Fraction", "RQ", "Stage", "Density", "FreeHeadspaceL", "FilmArea", "ThicknessMM", "OxygenP", "CarbonP", "EthyleneP", "PackageBasis", "HeadspaceMode", "FilmMaterial", "NitrogenFilmPermeabilityRatio", "NitrogenPermeabilityRatio", "EngineeringAcknowledged", "ModelId", "ModelCoefficients", "Registry", "Capability", "package_model"):
                 if name in request.form:
                     fields[name] = request.form.get(name, "").strip()

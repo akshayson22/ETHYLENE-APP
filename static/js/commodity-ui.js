@@ -31,7 +31,7 @@ window.createCommodityUI=function(form,onChange) {
     evidenceSection.hidden=true;evidenceSection.replaceChildren();
     document.querySelector('.research-badge').textContent=model.family==='range'?'Near-air estimate':isLegacy?'Original avocado model':'Commodity-specific model';
     document.querySelector('#resultStepLabel').textContent=isReference?'Air-rate reference explorer':isLegacy?'One-second model step':'Rates / exploratory engineering';
-    window.showCommodityMethods(item,model,registry);
+    window.showCommodityMethods?.(item,model,registry);
     citations.replaceChildren(el('h3',`Sources & calculation basis · ${item.name}`));
     const primary=model.source?.url||model.source;
     const facts=item.source_url||catalog.source_base+item.source;

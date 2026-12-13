@@ -10,6 +10,21 @@ from commodity_models import parse_case, simulate_case, evaluate_rate
 BASE = {"Commodity": "apple", "Wp": "0.5", "StorageTemperature": "10", "Test_days": "0.001"}
 
 
+def test_avocado_only_release(monkeypatch):
+    client = app.app.test_client()
+    page = client.get("/").data
+    assert b'id="modelMethods"' not in page and b'model-methods.js' not in page
+    assert b'id="modelGuide"' in page and b'value="avocado"' in page
+    assert b'banana' not in page.lower()
+    assert client.post("/", data=BASE).status_code == 400
+    monkeypatch.setitem(app.app.config, "EXTRA_PRODUCE", ("banana", "unknown"))
+    assert app.enabled_produce() == {"avocado", "banana"}
+    page = client.get("/").data
+    assert b'value="banana"' in page and b'id="modelMethods"' not in page
+    monkeypatch.setitem(app.app.config, "SHOW_EQUATIONS", True)
+    assert b'id="modelMethods"' in client.get("/").data
+
+
 @pytest.mark.parametrize("overrides", [
     {"RQ": "0.8"},
     {"TemperatureProfile": json.dumps([{"day": 0, "temperature": 10}, {"day": 0.001, "temperature": 11}]), "TemperatureInterpolation": "smooth"},
@@ -17,7 +32,8 @@ BASE = {"Commodity": "apple", "Wp": "0.5", "StorageTemperature": "10", "Test_day
     {"Commodity": "conference-pear", "StorageTemperature": "18", "Stage": "DCA8M", "Density": "970"},
     {"ScenarioMode": "exploratory", "FreeHeadspaceL": "1", "EngineeringAcknowledged": "true", "NumberofPerfo": "20", "Perforationdiamicron": "100"},
 ])
-def test_new_http_fallback_propagates_scientific_context(overrides):
+def test_new_http_fallback_propagates_scientific_context(overrides, monkeypatch):
+    monkeypatch.setitem(app.app.config, "EXTRA_PRODUCE", ("apple", "banana", "conference-pear"))
     app.request_limiter = app.BoundedRateLimiter()
     response = app.app.test_client().post("/", data=BASE | overrides)
     assert response.status_code == 200

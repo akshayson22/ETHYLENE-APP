@@ -10,12 +10,12 @@
       <div class="panel-heading"><div><p class="eyebrow">YOUR SCENARIO</p><h2 id="inputHeading">Model inputs</h2></div><button id="loadExample" type="button" class="text-button">Example</button></div>
       <p class="panel-intro">Type a value or use +/−. Sliders are optional.</p>
       <form method="post" class="input-form" id="parameterForm" data-worker-url="{{ url_for('static', filename='js/simulation-worker.js', v=asset_version) }}">
-        <div class="commodity-picker">
+        <div class="commodity-picker"{% if avocado_only %} hidden{% endif %}>
           <label for="commoditySelect">Fresh produce</label>
           <div class="commodity-select-row">
             <span id="commodityIcon" aria-hidden="true"></span>
             <select id="commoditySelect" name="Commodity" autocomplete="off">
-              {% for item in commodity_catalog.commodities if item.id in selectable %}
+              {% for item in commodity_catalog.commodities %}
                 <option value="{{ item.id }}"{% if fields.get('Commodity', 'avocado') == item.id %} selected{% endif %}>{{ item.picker_name or item.name }}</option>
               {% endfor %}
             </select>
@@ -74,6 +74,7 @@
         <section id="sourceReferences" class="card source-references" aria-label="Original sources and calculation basis"></section>
       </section>
 
+      {% if config.SHOW_EQUATIONS %}
       <details class="guide-card card" id="modelMethods" hidden>
         <summary><span><span class="eyebrow">MODEL &amp; EQUATIONS</span><strong id="methodTitle"></strong></span><span class="details-chevron" aria-hidden="true">+</span></summary>
         <div class="guide-content" id="methodBody"></div>
@@ -86,14 +87,17 @@
           <p><a href="https://d-nb.info/135339462X/34">Perforation basis · Sonawane et al. (2024)</a>. Package experiments in this study used avocado. The same hole equations apply across produce and films.</p>
         </div>
       </details>
+      {% endif %}
 
       <p class="guide-limitation">All predictions are approximate. Initial produce quality, ripeness and storage conditions can affect the results.</p>
       <details class="guide-card card" id="modelGuide">
         <summary><span><span class="eyebrow">QUICK GUIDE</span><strong>Understand your scenario</strong></span><span class="details-chevron" aria-hidden="true">+</span></summary>
         <div class="guide-content">
+          {% if not avocado_only %}
           <h3>Choose fresh produce</h3><p>Avocado starts at 5 °C with its original package and optional scavenger. For other produce, check the supported temperature range. For package estimates, enter measured free headspace, not total package volume. Banana and feijoa offer PP and LDPE presets. Conference pear needs tissue density and storage stage.</p>
           <p>For near-air estimates, start with rates or choose a package scenario. Leave RQ at 1 unless you have a measured value. The simulation stops if gases leave the supported range.</p>
-          <h3>1. Describe the package</h3><p>Enter produce mass (kg), temperature (°C) and duration (days). Follow the selected model’s input limits. Only the original avocado model estimates free space from package volume and fruit mass; it requires at least 0.1 L of free space.</p>
+          {% endif %}
+          <h3>1. Describe the package</h3><p>Enter produce mass (kg), temperature (°C) and duration (days). Follow the selected model’s input limits. The avocado model estimates free space from package volume and fruit mass; it requires at least 0.1 L of free space.</p>
           <h3>2. Explore one change at a time</h3><p>With Auto update on, the simulator recalculates after you pause typing. The +/− buttons and sliders make comparisons easy. Turn it off to edit several inputs before selecting Update Plots. Example loads illustrative settings; Reset clears the current scenario.</p>
           <p>The temperature profile starts flat at the input temperature, initially 5 °C. Leave it flat for constant conditions or edit any part for a changing supply chain—no separate mode is needed. Choose Show sliders to reveal the optional fine-tuning controls. The input panel uses readable labels and spaced controls; small screens and enlarged text retain normal page scrolling rather than clipping options. The header and browser tab share the same static avocado mark.</p>
           <h3>3. Read values with their context</h3><p>An end value describes the end of the selected simulation, not necessarily equilibrium. A settled estimate is shown only when the final part of a curve meets the displayed stability check; this is a numerical indicator, not proof of thermodynamic equilibrium. If a curve is still changing, consider a longer simulation within the supported range.</p>

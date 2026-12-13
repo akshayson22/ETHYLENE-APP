@@ -35,7 +35,7 @@ database or private evidence directory. Existing hash-locks remain authoritative
    `node tools/test-commodity-rates.cjs`, freeform and commodity browser acceptance
    against the candidate. Verify mobile/tablet, keyboard, reduced motion, sources,
    export units, stale-result cancellation and no clipping.
-5. Check default avocado at 5 °C and unchanged legacy requests; verify 14 produce choices, no package comparison UI, legacy API compatibility and 28 internal
+5. Check default avocado at 5 °C and unchanged legacy requests; verify avocado only, hidden picker and absent equations panel, no package comparison UI, legacy API compatibility and 28 internal
    records and their actual capabilities. New models never inherit avocado
    kinetics/density. Test acknowledgement, unavailable controls and stopping.
 6. Confirm no secrets, user inputs, email logs, generated plots or caches are

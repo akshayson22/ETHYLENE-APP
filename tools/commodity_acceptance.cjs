@@ -17,6 +17,18 @@ const assert=require('node:assert/strict');
       assert.doesNotMatch(await page.locator('#commoditySelect').innerText(),/model|scope|study|estimate/i);
       const models=await page.locator('#modelRegistry').evaluate(node=>JSON.parse(node.textContent).models);
       const ids=await page.locator('#commoditySelect option').evaluateAll(nodes=>nodes.map(node=>node.value));
+      if(ids.length===1){
+        assert.deepEqual(ids,['avocado']);
+        assert.deepEqual(Object.keys(models),ids);
+        assert.ok(await page.locator('#commoditySelect').isHidden());
+        assert.equal(await page.locator('#modelMethods,script[src*="model-methods"]').count(),0);
+        assert.ok(await page.locator('#modelGuide').isVisible());
+        assert.equal(await page.locator('#metricsRegion .metric-card').count(),3);
+        assert.deepEqual(errors,[]);assert.equal(posts,0);
+        console.log(`PASS ${width}: avocado only, quick guide and results; no equations or POSTs`);
+        await context.close();
+        continue;
+      }
       const methods=page.locator('#modelMethods');
       assert.equal(await page.locator('footer a[href*="112734"]').count(),0);
       assert.equal(await methods.evaluate(node=>node.open),false);
@@ -49,7 +61,7 @@ const assert=require('node:assert/strict');
       assert.ok(await page.locator('#avocadoResults').isHidden());
       await methods.locator('summary').click();
       assert.deepEqual(ids.sort(),['apple','apple-golden','avocado','banana','conference-pear','feijoa','fig','mango','papaya','peach','pear','pear-anjou','plum','tomato']);
-      assert.equal(catalog.commodities.length,28);
+      assert.equal(catalog.commodities.length,ids.length);
       await page.locator('[name=Test_days]').fill('0.001');
       await page.locator('[name=StorageTemperature]').fill('15');
       for(const id of ids.filter(key=>key!=='avocado')){

@@ -18,7 +18,10 @@ database or retained simulation inputs/results are required.
 
 ## Scientific capabilities
 
-The picker shows 14 produce profiles: four kinetic models and ten near-air
+The current release is avocado only. In app.py add reviewed IDs to
+`EXTRA_PRODUCE` (e.g. `("banana",)`) to restore the picker one crop at a time.
+`SHOW_EQUATIONS` independently controls the methods panel. Both default off.
+The internal catalog supports 14 eligible produce profiles: four kinetic models and ten near-air
 estimates. Choose by produce and cultivar. Model details and assumptions
 are in the equations panel. Each profile uses its own package defaults;
 the previous shared-film comparison remains API-only for compatibility.

@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#005caa">
-  <meta name="description" content="Explore fresh produce respiration, ethylene production and package gases with commodity-specific equations and sources.">
-  <title>Ethylene Simulation · Fresh Produce</title>
+  <meta name="description" content="Explore how storage temperature and packaging affect oxygen, carbon dioxide and ethylene.">
+  <title>Ethylene Simulation · {{ 'Avocado' if avocado_only else 'Fresh Produce' }}</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/simulator-mark.svg', v=asset_version) }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v=asset_version) }}">
   <script defer src="{{ url_for('static', filename='js/temperature-interpolation.js', v=asset_version) }}"></script>
@@ -13,7 +13,9 @@
   <script defer src="{{ url_for('static', filename='js/temperature-profile.js', v=asset_version) }}"></script>
   <script defer src="{{ url_for('static', filename='js/commodity-rates.js', v=asset_version) }}"></script>
   <script defer src="{{ url_for('static', filename='js/commodity-evidence.js', v=asset_version) }}"></script>
+  {% if config.SHOW_EQUATIONS %}
   <script defer src="{{ url_for('static', filename='js/model-methods.js', v=asset_version) }}"></script>
+  {% endif %}
   <script defer src="{{ url_for('static', filename='js/commodity-ui.js', v=asset_version) }}"></script>
   <script defer src="{{ url_for('static', filename='js/model-ui.js', v=asset_version) }}"></script>
   <script defer src="{{ url_for('static', filename='js/script.js', v=asset_version) }}"></script>
@@ -25,13 +27,13 @@
       <div class="brand-lockup">
       <a class="brand-home" href="./" aria-label="Ethylene Simulation home">
         <img class="app-mark" src="{{ url_for('static', filename='img/simulator-mark.svg', v=asset_version) }}" width="58" height="58" alt="">
-        <span class="brand-text"><strong>Ethylene Simulation</strong><span>FRESH PRODUCE · PACKAGING &amp; RATE EXPLORER</span></span>
+        <span class="brand-text"><strong>Ethylene Simulation</strong><span>{{ 'AVOCADO' if avocado_only else 'FRESH PRODUCE' }} · PACKAGING &amp; RATE EXPLORER</span></span>
       </a>
       </div>
       <nav class="header-nav" aria-label="Application navigation">
         <a href="#simulator">Simulator</a>
         <a href="#resultsRegion">Results</a>
-        <a href="#modelGuide">Model &amp; guide</a>
+        <a href="#modelGuide">Quick guide</a>
       </nav>
     </div>
   </header>
