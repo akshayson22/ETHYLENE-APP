@@ -22,6 +22,19 @@ BASE = {"Wp": 0.5, "StorageTemperature": 5, "Test_days": 0.001,
         "ScenarioMode": "rates"}
 
 
+def test_picker_evidence_threshold():
+    from commodity_models import DATA, SELECTABLE, eligible_for_picker
+
+    assert len(SELECTABLE) == 14
+    model, item = model_for("apple"), DATA["apple"]
+    assert eligible_for_picker(model, item)
+    assert not eligible_for_picker(model | {"source": ""}, item)
+    for gas in ("respiration", "ethylene"):
+        for bad in ([], [[0, 1, 2]], [[0, 1, 2], [5, 1, 2]],
+                    [[0, 1, 2], [20, 2, 1]], [[0, 1, 2], [20, 1, math.nan]]):
+            assert not eligible_for_picker(model, item | {gas: bad})
+
+
 @pytest.mark.parametrize("film", ["PP", "LDPE", "HDPE", "Other"])
 def test_common_package_only_changes_biology(film):
     custom = dict(FilmArea=.09, ThicknessMM=.03, OxygenP=70, CarbonP=250, EthyleneP=80)

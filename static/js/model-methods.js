@@ -17,8 +17,8 @@ window.showCommodityMethods = function(item, model, registry) {
     const note = text => add('p', text);
     const equation = text => add('code', text);
     const legacy = model.family === 'legacy';
-    const shared = document.getElementById('packageBasis')?.value === 'shared';
-    const film = registry.package_transports?.[shared ? 'feijoa_map_12c' : model.package_transport_key];
+
+    const film = registry.package_transports?.[model.package_transport_key];
     const reference = model.family === 'reference';
     const p = model.params;
 
@@ -70,7 +70,8 @@ window.showCommodityMethods = function(item, model, registry) {
         note('Use reported points or bands only where available. Multiply a rate by mass (kg) for the batch rate per hour. Missing or censored rates are not zero. No package equation or RQ is applied.');
       } else {
         equation('rC = (LC + HC) / 2    rE = (LE + HE) / 2\nrO = rC / RQ');
-        note('Illustrative midpoints, not fitted observations. RQ defaults to 1 unless entered. No response to altered gas concentrations is inferred; simulation stops outside the near-air screen.');
+        heading('Approximation developed here · 4 of 5 inputs');
+        note('Published CO₂ and ethylene ranges supply each gas’s level and temperature response. We use the midpoint, not a fitted curve. Oxygen uptake uses an assumed RQ of 1 unless you enter another value. Rates follow temperature, not changes in gas composition. Package estimates stop outside 20–21% O₂ or 0–0.1% CO₂.');
       }
     }
 
@@ -86,10 +87,10 @@ window.showCommodityMethods = function(item, model, registry) {
       if (study.unit) note('r is a respiration rate (' + study.unit + '). Subscripts refer to the study temperature anchors shown with the results.');
     }
     if (!reference) {
-      heading(shared ? 'Shared fixed-volume package' : 'Original package settings');
-      note('W = produce mass (kg), V = ' + (legacy && !shared ? '1000 × package volume (L) − W / 0.001' : '1000 × measured free headspace (L)') +
+      heading('Original package settings');
+      note('W = produce mass (kg), V = ' + (legacy ? '1000 × package volume (L) − W / 0.001' : '1000 × measured free headspace (L)') +
         ' in mL. Step Δt = 1/3600 h. z is C₂H₄ in ppm. Default initial and ambient O₂ and CO₂ fractions a = 0.209, b = ' +
-        (legacy && !shared ? '0' : '0.0004') + '; ambient and initial ethylene = 0. Display x and y as 100x and 100y (%).');
+        (legacy ? '0' : '0.0004') + '; ambient and initial ethylene = 0. Display x and y as 100x and 100y (%).');
       note('N = hole count, d = diameter (µm) / 10000 in cm, A = πd²/4 in cm². G = gas conductance (mL h⁻¹).');
       const list = values => Object.entries(values).map(([k,v])=>k+' '+v).join(', ');
       heading('Shared perforation model · all produce');
@@ -97,7 +98,7 @@ window.showCommodityMethods = function(item, model, registry) {
       note('H in mL h⁻¹. T in K follows the profile; air speed v = 7.2 cm/s. No holes means zero hole transfer. Threefold CO₂ transfer is an app assumption.');
       if (film) {
         equation('Gᵢ = Hᵢ + qᵢ S P / (24 l)    L = l / 10 cm');
-        note('Film presets: area S = ' + film.effective_area_m2 + ' m², P = ' + film.pressure_atm + ' atm. Film permeability stays at its ' + film.temperature_anchor_c + ' °C reference. Custom films use your measurements.');
+        note('Film presets: area S = ' + film.effective_area_m2 + ' m², P = ' + film.pressure_atm + ' atm. Film permeability stays at its ' + film.temperature_anchor_c + ' °C reference.');
         for (const [name, material] of Object.entries(film.materials)) {
           note(name + ' · thickness l = ' + material.thickness_mm + ' mm; permeability q (cm³ mm m⁻² day⁻¹ atm⁻¹): ' + list(material.permeability_cm3_mm_m2_day_atm));
         }
@@ -117,19 +118,19 @@ window.showCommodityMethods = function(item, model, registry) {
       } else {
         equation('x′ = x + Δt [Gₒ (a − x) − W rO] / V\ny′ = y + Δt [G꜀ (b − y) + W rC] / V\nz′ = z + Δt [1000 W rE − Gₑ z] / V');
       }
-      if (legacy && !shared) {
+      if (legacy) {
         heading('Optional scavenger');
         equation('k = 0.695197 exp[−(22871.97195/R)(1/T − 1/294.81)]\nQ = 2.842475151 (mass in g / 1000) × 10⁶ / (V/1000)\nf′ = (z′ − z + f) exp(−k Δt)    removed = z′ − f′');
         note('k in h⁻¹, capacity Q and filtered concentration f in ppm. Without scavenger use z. If final removal exceeds capacity, use the pre-crossing filtered level plus removal above Q from the first crossing. Display nonnegative concentrations.');
       }
     }
-    if ((!legacy || shared) && !reference) {
+    if (!legacy && !reference) {
       if (!film) note(registry.package_balance_basis.notice);
       if (film) note('The film pressure factor above applies only to gas transfer through the film.');
       equation('Area under curve = Σ (gᵢ + gᵢ₊₁) Δt / 2');
       note('g is the gas concentration at each one-second step: O₂ and CO₂ in % (area in %·h), C₂H₄ in ppm (area in ppm·h).');
     }
-    if (legacy && !shared) {
+    if (legacy) {
       heading('Numerical insights');
       equation('Exposure = Σ (zᵢ + zᵢ₊₁) Δt / 2    Mean = exposure / duration (h)');
       note('Use the displayed ethylene series (ppm) for exposure in ppm·h. The final 10% of the run, capped at 6 h, must cover at least 1 h for a stable tail.');

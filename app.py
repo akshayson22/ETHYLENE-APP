@@ -13,7 +13,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from calculations import run_simulation
 from presentation import PARAMETERS, parse_parameters, summarize
-from commodity_models import REGISTRY
+from commodity_models import REGISTRY, SELECTABLE
 
 COMMODITIES = json.loads((Path(__file__).parent / "static/commodities.json").read_text(encoding="utf-8"))
 
@@ -30,7 +30,8 @@ app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
 
 @app.context_processor
 def simulation_controls():
-    return {"parameters": PARAMETERS, "commodity_catalog": COMMODITIES, "model_registry": REGISTRY, "asset_version": release_sha()}
+    return {"parameters": PARAMETERS, "commodity_catalog": COMMODITIES, "model_registry": REGISTRY,
+            "selectable": SELECTABLE, "asset_version": release_sha()}
 
 
 def release_sha():

@@ -6,16 +6,14 @@ window.createModelUI=function(form,onChange,temperatureEditor,onPresetApplied=on
   const info=document.querySelector('#modelInfo'),fields=document.querySelector('#modelFields');
   const results=document.querySelector('#modelResults');
   const settings=new Map();
-  let shared=false,commonFilm={};
   const filmFields={FilmArea:'Film area (m²)',ThicknessMM:'Thickness (mm)',OxygenP:'O₂ permeability',CarbonP:'CO₂ permeability',EthyleneP:'C₂H₄ permeability'};
-  const customFilm=()=>shared&&['HDPE','Other'].includes(inputs.filmMaterial?.value);
-  const settingsKey=()=>activeId+(shared?':shared':':study');
+  const settingsKey=()=>activeId;
   let activeId='avocado',active=null,inputs={},visible={o2:true,co2:true,ethylene:true};
   const families={legacy:'Original avocado package model',range:'Bounded reference-range model',
     mmu_arrhenius:'Published Michaelis–Menten / Arrhenius kinetics',pear_static:'Published storage-stage kinetics · static approximation',reference:'Reference evidence only'};
   const create=(tag,text,className)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(className)node.className=className;return node;};
   const format=value=>Number.isFinite(value)?(value!==0&&Math.abs(value)<0.001?value.toExponential(2):value.toLocaleString(undefined,{maximumFractionDigits:3})):'Unavailable';
-  const isModel=()=>!!active&&(shared||!['legacy','reference'].includes(active.family));
+  const isModel=()=>!!active&&!['legacy','reference'].includes(active.family);
 
   function sourceURL(model) {
     const raw=typeof model.source==='string'?model.source:model.source?.url;
@@ -56,8 +54,6 @@ window.createModelUI=function(form,onChange,temperatureEditor,onPresetApplied=on
       Object.assign(values,{FreeHeadspaceL:inputs.headspace.valueAsNumber,
         EngineeringAcknowledged:inputs.acknowledgement.checked,mryan:0});
       if(inputs.filmMaterial)values.FilmMaterial=inputs.filmMaterial.value;
-      if(shared)values.PackageBasis='shared';
-      if(customFilm())for(const key of Object.keys(filmFields))values[key]=inputs[key].valueAsNumber;
       if(inputs.headspaceMode)values.HeadspaceMode=inputs.headspaceMode.value;
       if(inputs.nitrogenFilmRatio)values.NitrogenFilmPermeabilityRatio=inputs.nitrogenFilmRatio.valueAsNumber;
     }
@@ -67,14 +63,9 @@ window.createModelUI=function(form,onChange,temperatureEditor,onPresetApplied=on
     const packageMode=inputs.mode.value==='exploratory';
     inputs.packageFields.hidden=!packageMode;
     inputs.packageFields.querySelectorAll('input,select,button').forEach(input=>{input.disabled=!packageMode;});
-    if(shared)for(const key of Object.keys(filmFields)){
-      inputs[key].disabled=!customFilm();
-      inputs[key].parentElement.hidden=!customFilm();
-    }
   }
   function saveSettings() {
     if(!isModel())return;
-    if(shared)commonFilm={material:inputs.filmMaterial.value,...Object.fromEntries(Object.keys(filmFields).map(key=>[key,inputs[key].value]))};
     settings.set(settingsKey(),{mode:inputs.mode.value,oxygen:inputs.oxygen.value,co2:inputs.co2.value,
       rq:inputs.rq?.value,rqEdited:inputs.rq?.dataset.edited==='true',stage:inputs.stage?.value,density:inputs.density?.value,
       headspace:inputs.headspace?.value,acknowledgement:inputs.acknowledgement?.checked,
@@ -94,11 +85,8 @@ window.createModelUI=function(form,onChange,temperatureEditor,onPresetApplied=on
     refreshFieldMode();saveSettings();onChange();
   }
   function setCommodity(id) {
-    const nextShared=form.elements.PackageBasis?.value==='shared';
-    if(shared===nextShared&&id===activeId&&active&&fields.childElementCount)return;
-    saveSettings();shared=nextShared;activeId=id;active=registry.models[id]||null;visible={o2:true,co2:true,ethylene:true};
-    if(shared)active={...active,package:'exploratory',package_transport_key:'feijoa_map_12c',package_presets:null,
-      status:'Shared fixed-headspace comparison',limitations:'Measured headspace required. Study-specific package geometry and scavenging are not used.'};
+    if(id===activeId&&active&&fields.childElementCount)return;
+    saveSettings();activeId=id;active=registry.models[id]||null;visible={o2:true,co2:true,ethylene:true};
     controls.hidden=!isModel();fields.replaceChildren();info.replaceChildren();inputs={};
     if(!isModel())return;
     const saved=settings.get(settingsKey())||{},temperature=active.temperature;
@@ -125,8 +113,7 @@ window.createModelUI=function(form,onChange,temperatureEditor,onPresetApplied=on
     const mode=create('select');mode.id='modelScenarioMode';mode.name='ScenarioMode';mode.setAttribute('form',form.id);
     const rateOption=create('option','Gas rates over the temperature journey');rateOption.value='rates';mode.append(rateOption);
     if(active.package==='exploratory')mode.add(new Option('Exploratory package concentrations','exploratory'));
-    if(shared)mode.removeChild(rateOption);
-    mode.value=shared?'exploratory':saved.mode??(active.package==='exploratory'&&active.family!=='range'?'exploratory':'rates');
+    mode.value=saved.mode??(active.package==='exploratory'&&active.family!=='range'?'exploratory':'rates');
     inputs.mode=mode;fields.classList.add('model-input-grid');fields.append(field('Calculation',mode));
     inputs.oxygen=numberInput('modelOxygenPercent',null,saved.oxygen??20.9,{max:100});
     inputs.co2=numberInput('modelCo2Percent',null,saved.co2??0.04,{max:100});
@@ -156,8 +143,7 @@ window.createModelUI=function(form,onChange,temperatureEditor,onPresetApplied=on
     if(transport?.materials){
       inputs.filmMaterial=create('select');Object.assign(inputs.filmMaterial,{id:'modelFilmMaterial',name:'FilmMaterial',required:true});inputs.filmMaterial.setAttribute('form',form.id);
       for(const material of Object.keys(transport.materials)){const option=create('option',material);option.value=material;inputs.filmMaterial.append(option);}
-      if(shared)for(const name of ['HDPE','Other'])inputs.filmMaterial.add(new Option(name+' · measured',name));
-      inputs.filmMaterial.value=shared?(commonFilm.material||'PP'):(transport.materials[saved.filmMaterial]?saved.filmMaterial:'PP');
+      inputs.filmMaterial.value=transport.materials[saved.filmMaterial]?saved.filmMaterial:'PP';
     }
     if(transport?.variable_headspace){
       inputs.headspaceMode=create('select');
@@ -174,11 +160,7 @@ window.createModelUI=function(form,onChange,temperatureEditor,onPresetApplied=on
       inputs.nitrogenFilmRatio=numberInput('modelNitrogenFilmRatio','NitrogenFilmPermeabilityRatio',savedRatio,{min:0,max:5});
       inputs.nitrogenFilmRatio.dataset.edited=saved.nitrogenFilmRatioEdited===true?'true':'false';
     }
-    if(inputs.filmMaterial)packageFields.append(field(shared?'Shared packaging film':'Published packaging film',inputs.filmMaterial,shared?'PP and LDPE use 12 °C data. For custom films enter values at 12 °C in cm³ mm m⁻² day⁻¹ atm⁻¹.':'Study film coefficients at 12 °C.'));
-    if(shared)for(const [key,label] of Object.entries(filmFields)){
-      inputs[key]=numberInput('model'+key,key,commonFilm[key]??'',{min:1e-12});
-      packageFields.append(field(label,inputs[key]));
-    }
+    if(inputs.filmMaterial)packageFields.append(field('Packaging film',inputs.filmMaterial,'Study film coefficients at 12 °C.'));
     if(inputs.nitrogenFilmRatio)packageFields.append(field('N₂ / O₂ film permeability ratio',inputs.nitrogenFilmRatio,transport.nitrogen_note||'Engineering input; no source coefficient is tabulated.'));
     const presets=Object.entries(active.package_presets||{});
     if(presets.length){
@@ -230,8 +212,7 @@ window.createModelUI=function(form,onChange,temperatureEditor,onPresetApplied=on
     if(inputs.rq)inputs.rq.dataset.edited=(params.RQProvenance??(Object.hasOwn(params,'RQ')?'user-defined':'assumed'))==='user-defined'?'true':'false';
     if(inputs.stage)inputs.stage.value=typeof params.Stage==='string'?params.Stage:'';
     const restoredTransport=active.package_transport_key?registry.package_transports?.[active.package_transport_key]:null;
-    if(inputs.filmMaterial&&typeof params.FilmMaterial==='string'&&(restoredTransport?.materials?.[params.FilmMaterial]||shared))inputs.filmMaterial.value=params.FilmMaterial;
-    if(shared)for(const key of Object.keys(filmFields))inputs[key].value=params[key]??'';
+    if(inputs.filmMaterial&&restoredTransport?.materials?.[params.FilmMaterial])inputs.filmMaterial.value=params.FilmMaterial;
     if(inputs.headspaceMode)inputs.headspaceMode.value=params.HeadspaceMode==='flexible'?'flexible':'vented';
     if(inputs.nitrogenFilmRatio&&typeof params.NitrogenFilmPermeabilityRatio==='number'&&Number.isFinite(params.NitrogenFilmPermeabilityRatio)){
       inputs.nitrogenFilmRatio.value=String(params.NitrogenFilmPermeabilityRatio);

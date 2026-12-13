@@ -13,8 +13,13 @@ explains decisions rather than introducing a second coefficient store.
 
 ## Coverage matrix
 
-The selector requires three gas rates responsive to temperature and oxygen,
-plus an implemented package path: avocado, banana, feijoa and Conference pear.
+The selector includes four kinetic models (avocado, banana, feijoa and
+Conference pear) and ten near-air estimates. For estimates the backend
+requires a cited level and temperature response for CO₂ and for ethylene,
+with finite ordered bounds spanning the entire model interval for both.
+These four of five inputs meet the 80% threshold. Only RQ may be assumed
+(default 1). This describes input coverage, not accuracy or a statistical fit.
+The comparison selector is retired. For older API clients only,
 PackageBasis=shared with ScenarioMode=exploratory uses fixed measured free
 headspace, no scavenger, the feijoa_map_12c transport contract (including
 0.74 atm) and the selected crop's own rate kernel. HDPE/Other require

@@ -13,6 +13,42 @@ CATALOG = json.loads((ROOT / "static/commodities.json").read_text(encoding="utf-
 DATA = {item["id"]: item for item in CATALOG["commodities"]}
 
 
+def eligible_for_picker(model, item):
+    """Core kinetics or four sourced inputs out of five for near-air estimates."""
+    if model.get("package") not in ("legacy", "exploratory"):
+        return False
+    if model.get("family") in ("legacy", "mmu_arrhenius", "pear_static"):
+        return True
+    if model.get("family") != "range" or not model.get("source"):
+        return False
+    # Each gas needs a finite level and temperature response. Only RQ may
+    # be assumed. The common interval must not require extrapolation.
+    limits = model.get("temperature")
+    if not isinstance(limits, list) or len(limits) != 2 or not limits[0] < limits[1]:
+        return False
+    for gas in ("respiration", "ethylene"):
+        rows = item.get(gas) or []
+        if len(rows) < 2:
+            return False
+        previous = -math.inf
+        for row in rows:
+            if not isinstance(row, list) or len(row) != 3 or not all(
+                type(value) in (float, int) and math.isfinite(value) for value in row
+            ):
+                return False
+            temperature, low, high = row
+            if temperature <= previous or not 0 <= low <= high:
+                return False
+            previous = temperature
+        if rows[0][0] > limits[0] or rows[-1][0] < limits[1]:
+            return False
+    return True
+
+
+SELECTABLE = frozenset(key for key, item in DATA.items()
+                       if eligible_for_picker(REGISTRY["models"].get(key, {}), item))
+
+
 def model_for(commodity):
     if not isinstance(commodity, str) or commodity not in REGISTRY["models"]:
         raise ValueError("Unknown commodity identifier.")
@@ -174,6 +210,8 @@ def validate_case(params):
     if any(key in params for key in ("ModelCoefficients", "Registry", "Capability", "package_model")):
         raise ValueError("Scientific coefficients and capabilities are server-owned.")
     model = model_for(params.get("Commodity"))
+    if model["family"] == "range" and params["Commodity"] not in SELECTABLE:
+        raise ValueError("Insufficient temperature coverage for a near-air estimate.")
     if params.get("PackageBasis", "study") not in ("study", "shared"):
         raise ValueError("Invalid packaging basis.")
     if params.get("PackageBasis") == "shared":

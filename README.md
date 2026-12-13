@@ -18,9 +18,10 @@ database or retained simulation inputs/results are required.
 
 ## Scientific capabilities
 
-The picker offers four temperature- and O₂-responsive models: avocado, banana,
-feijoa and Conference pear. Choose **Shared film** to compare them with identical
-All packages use the same temperature-dependent avocado hole calculation.
+The picker shows 14 produce profiles: four kinetic models and ten near-air
+estimates. Choose by produce and cultivar. Model details and assumptions
+are in the equations panel. Each profile uses its own package defaults;
+the previous shared-film comparison remains API-only for compatibility.
 Film permeability adds a separate pathway; crop-specific kinetics set production
 and uptake. Initial quality and storage conditions can change these estimates.
 The registry retains 28 scopes for compatibility:

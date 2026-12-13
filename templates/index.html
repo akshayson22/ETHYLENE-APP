@@ -10,13 +10,16 @@
       <div class="panel-heading"><div><p class="eyebrow">YOUR SCENARIO</p><h2 id="inputHeading">Model inputs</h2></div><button id="loadExample" type="button" class="text-button">Example</button></div>
       <p class="panel-intro">Type a value or use +/−. Sliders are optional.</p>
       <form method="post" class="input-form" id="parameterForm" data-worker-url="{{ url_for('static', filename='js/simulation-worker.js', v=asset_version) }}">
-        <div class="commodity-picker"><label for="commoditySelect">Fresh commodity</label><div class="commodity-select-row"><span id="commodityIcon" aria-hidden="true"></span><select id="commoditySelect" name="Commodity" autocomplete="off" aria-describedby="commodityDescription">{% for item in commodity_catalog.commodities if model_registry.models[item.id].family in ('legacy','mmu_arrhenius','pear_static') and model_registry.models[item.id].package in ('legacy','exploratory') %}<option value="{{ item.id }}"{% if fields.get('Commodity', 'avocado') == item.id %} selected{% endif %}>{{ item.name }}</option>{% endfor %}</select></div><p id="commodityDescription" class="metric-note">Choose a commodity to see its calculation basis.</p></div>
-        <div class="commodity-picker"><label for="packageBasis">Package comparison</label>
-          <select id="packageBasis" name="PackageBasis" autocomplete="off">
-            <option value="study">Original model settings</option>
-            <option value="shared"{% if fields.get('PackageBasis') == 'shared' %} selected{% endif %}>Shared film · all produce</option>
-          </select>
-          <a id="packageJump" href="#modelControls" hidden>Set film, headspace and gas conditions ↓</a>
+        <div class="commodity-picker">
+          <label for="commoditySelect">Fresh produce</label>
+          <div class="commodity-select-row">
+            <span id="commodityIcon" aria-hidden="true"></span>
+            <select id="commoditySelect" name="Commodity" autocomplete="off">
+              {% for item in commodity_catalog.commodities if item.id in selectable %}
+                <option value="{{ item.id }}"{% if fields.get('Commodity', 'avocado') == item.id %} selected{% endif %}>{{ item.picker_name or item.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
         </div>
         <div class="field-stack">
           {% for parameter in parameters %}
@@ -76,11 +79,10 @@
         <div class="guide-content" id="methodBody"></div>
         <div class="guide-content">
           <h3>How models qualify</h3>
-          <p>Both respiration and ethylene production must respond to temperature and current O₂. CO₂ inhibition is included where supported. RQ = CO₂ production / O₂ uptake; use the published ratio or independent rates first. If only one respiratory rate is available, the fallback is an explicitly assumed RQ of 1. Air-only ranges cannot establish oxygen dependence.</p>
+          <p>Gas-response models use current oxygen and, where supported, carbon dioxide. Near-air estimates need four of five inputs: a rate and temperature response for both CO₂ and ethylene. Only the respiratory quotient (RQ) may be assumed. This 80% rule describes input coverage, not accuracy.</p>
           <p>We use physical or enzyme-based equations first. For new fits, require independent observations, identifiable parameters, uncertainty and significance checks, residual checks and held-out prediction by lot. Compare simpler empirical alternatives only if the physical fit is inadequate. No curves were fitted to range endpoints here.</p>
-          <h3>Shared film · replaces original package transport only</h3>
-          <p>Shared film uses measured free volume and no scavenger. Both film and perforation exchange count: holes can dominate, but their contribution depends on geometry.</p>
-          <p><a href="https://doi.org/10.1080/10942912.2016.1160921">Film data · Table 3</a>. HDPE and other films use your measured area, thickness and permeabilities. Film coefficients stay at 12 °C; hole exchange and biological rates follow the temperature profile.</p>
+          <h3>Package transport</h3>
+          <p>Perforation exchange follows temperature. Banana and feijoa also include film permeability using <a href="https://doi.org/10.1080/10942912.2016.1160921">film data</a> at 12 °C.</p>
           <p><a href="https://d-nb.info/135339462X/34">Perforation basis · Sonawane et al. (2024)</a>. Package experiments in this study used avocado. The same hole equations apply across produce and films.</p>
         </div>
       </details>
@@ -89,7 +91,8 @@
       <details class="guide-card card" id="modelGuide">
         <summary><span><span class="eyebrow">QUICK GUIDE</span><strong>Understand your scenario</strong></span><span class="details-chevron" aria-hidden="true">+</span></summary>
         <div class="guide-content">
-          <h3>Choose a commodity and package</h3><p>Avocado starts at 5 °C with its original package and optional scavenger. For comparison, choose Shared film and enter measured free headspace, not total package volume. Select PP or LDPE, or supply HDPE or other film measurements. Check the profile before confirming. Change produce to reuse the film; recheck free volume and operating limits.</p><p>Banana and feijoa use Michaelis–Menten / Arrhenius rates. Under Original model settings, load a published package case or set a flat supported temperature. For Banana use 12–25 °C, up to 8 days in package mode or 28.8 hours for rates alone. Conference pear requires measured tissue density and a storage stage; this static approximation is restricted to near-air conditions. Unsupported conditions stop the run, not extrapolate it.</p>
+          <h3>Choose fresh produce</h3><p>Avocado starts at 5 °C with its original package and optional scavenger. For other produce, check the supported temperature range. For package estimates, enter measured free headspace, not total package volume. Banana and feijoa offer PP and LDPE presets. Conference pear needs tissue density and storage stage.</p>
+          <p>For near-air estimates, start with rates or choose a package scenario. Leave RQ at 1 unless you have a measured value. The simulation stops if gases leave the supported range.</p>
           <h3>1. Describe the package</h3><p>Enter produce mass (kg), temperature (°C) and duration (days). Follow the selected model’s input limits. Only the original avocado model estimates free space from package volume and fruit mass; it requires at least 0.1 L of free space.</p>
           <h3>2. Explore one change at a time</h3><p>With Auto update on, the simulator recalculates after you pause typing. The +/− buttons and sliders make comparisons easy. Turn it off to edit several inputs before selecting Update Plots. Example loads illustrative settings; Reset clears the current scenario.</p>
           <p>The temperature profile starts flat at the input temperature, initially 5 °C. Leave it flat for constant conditions or edit any part for a changing supply chain—no separate mode is needed. Choose Show sliders to reveal the optional fine-tuning controls. The input panel uses readable labels and spaced controls; small screens and enlarged text retain normal page scrolling rather than clipping options. The header and browser tab share the same static avocado mark.</p>

@@ -13,7 +13,8 @@ const assert=require('node:assert/strict');
       const ready=()=>page.waitForFunction(()=>/^(Updated|Incomplete)/.test(document.querySelector('#simulationStatus').textContent));
       await ready();assert.equal(await page.locator('#commoditySelect').inputValue(),'avocado');assert.equal(await page.locator('[name=StorageTemperature]').inputValue(),'5');
       assert.equal(await page.locator('#profileMode,#profileDensity').count(),0);
-      assert.equal(await page.locator('#commoditySelect option').count(),4);
+      assert.equal(await page.locator('#packageBasis,#packageJump,#commodityDescription').count(),0);
+      assert.doesNotMatch(await page.locator('#commoditySelect').innerText(),/model|scope|study|estimate/i);
       const models=await page.locator('#modelRegistry').evaluate(node=>JSON.parse(node.textContent).models);
       const ids=await page.locator('#commoditySelect option').evaluateAll(nodes=>nodes.map(node=>node.value));
       const methods=page.locator('#modelMethods');
@@ -26,8 +27,9 @@ const assert=require('node:assert/strict');
         const model=models[item.id];
         const sources=await page.locator('#sourceReferences a').evaluateAll(nodes=>nodes.map(node=>node.href));
         assert.ok(sources.includes(model.source?.url||model.source||item.source_url||catalog.source_base+item.source),item.id);
-        assert.ok((await methods.innerText()).includes(item.name));
+        if(model.family==='range')assert.match(await methods.innerText(),/assumed RQ of 1/);
         assert.doesNotMatch(await methods.innerText(),/undefined|NaN|\[object Object\]/);
+        assert.ok((await methods.innerText()).includes(item.name));
         assert.equal(await methods.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,item.id);
         if(item.id!=='avocado')assert.ok(!sources.some(url=>url.includes('112734')));
         if(item.id!=='avocado')assert.equal(await page.locator('#productionRates a').count(),0);
@@ -46,13 +48,16 @@ const assert=require('node:assert/strict');
       assert.match(await methods.innerText(),/Michaelis/);
       assert.ok(await page.locator('#avocadoResults').isHidden());
       await methods.locator('summary').click();
-      assert.deepEqual(ids.sort(),['avocado','banana','conference-pear','feijoa']);
+      assert.deepEqual(ids.sort(),['apple','apple-golden','avocado','banana','conference-pear','feijoa','fig','mango','papaya','peach','pear','pear-anjou','plum','tomato']);
       assert.equal(catalog.commodities.length,28);
-      await page.locator('#packageBasis').selectOption('shared');
       await page.locator('[name=Test_days]').fill('0.001');
       await page.locator('[name=StorageTemperature]').fill('15');
-      for(const id of ids){
+      for(const id of ids.filter(key=>key!=='avocado')){
         await page.locator('#commoditySelect').selectOption(id);
+        if(models[id].family==='range'){
+          assert.equal(await page.locator('#modelRQ').inputValue(),'1');
+          await page.locator('#modelScenarioMode').selectOption('exploratory');
+        }
         if(id==='conference-pear'){
           await page.locator('#modelStage').selectOption('DCA8M');
           await page.locator('#modelDensity').fill('970');
@@ -63,20 +68,13 @@ const assert=require('node:assert/strict');
         assert.equal(await page.locator('#exportCsv').isDisabled(),false,id);
         assert.equal(await page.locator('#modelResults svg').count(),2);
       }
-      await page.locator('#modelFilmMaterial').selectOption('HDPE');
-      assert.equal(await page.locator('#parameterForm').evaluate(form=>form.checkValidity()),false);
-      for(const [key,value] of Object.entries({FilmArea:.08,ThicknessMM:.03,OxygenP:50,CarbonP:200,EthyleneP:80}))
-        await page.locator('#model'+key).fill(String(value));
-      await ready();
-      assert.equal(await page.locator('#exportCsv').isDisabled(),false);
-      await page.locator('#packageBasis').selectOption('study');
       await page.locator('#commoditySelect').selectOption('avocado');await ready();
       assert.ok(await page.locator('#avocadoResults').isVisible());assert.ok(!await page.locator('[name=Vl]').isDisabled());
       assert.equal(await page.locator('#metricsRegion .metric-card').count(),3);
       assert.equal(posts,0);assert.deepEqual(errors,[]);
       assert.equal(await page.locator('#commodityIcon').evaluate(node=>getComputedStyle(node).animationName),'none');
       if(width===320)await page.screenshot({path:'../outputs/ethylene-commodities-mobile.png',fullPage:true});
-      console.log(`PASS ${width}: four complete scopes, shared packages, original citations, responsive and reduced motion; 0 POSTs`);
+      console.log(`PASS ${width}: 14 produce profiles, assumptions, citations, responsive and reduced motion; 0 POSTs`);
       await context.close();
     }
   }finally{await browser.close();}

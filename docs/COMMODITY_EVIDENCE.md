@@ -19,7 +19,7 @@ mirrored. Local illustrations respect reduced-motion preferences.
   independently parameterized O₂/CO₂ and ethylene kinetics.
 - One corrected static Conference-pear rate model: explicit storage stage and
   measured tissue density, nominal air only; no dynamic aging or package solver.
-- Ten bounded range scenarios: two apple scopes, two pear scopes, fig, mango,
+- Ten selectable near-air estimates (four of five inputs; see MODEL_SCIENCE.md): two apple scopes, two pear scopes, fig, mango,
   papaya, peach/nectarine, plum and tomato. O₂ is derived using an explicitly
   assumed/user-entered RQ, not measured. An untouched RQ control means the 1.0
   assumption; editing it marks the value user-defined even if it remains 1.0.
