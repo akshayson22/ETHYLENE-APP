@@ -12,7 +12,7 @@ import subprocess
 import pytest
 
 from commodity_models import CATALOG, REGISTRY, evaluate_rate, evaluate_research_evidence, model_for, parse_case, simulate_case
-from package_balance import film_conductance, step_with_variable_headspace
+from package_balance import combined_conductance, film_conductance, step_with_variable_headspace
 
 ROOT = Path(__file__).parent
 ENABLED = {key: model for key, model in REGISTRY["models"].items()
@@ -469,17 +469,38 @@ def test_eight_day_package_parity(preset_id):
     case = parse_case(case_for(commodity, **preset, ScenarioMode="exploratory", EngineeringAcknowledged=True))
     browser = node_values("simulate", [case])[0]["value"]
     print(preset_id, browser["rows"][-1], browser["warnings"], flush=True)
-    assert browser["valid"] and browser["rows"][-1][0] == pytest.approx(8)
     server = simulate_case(case)
-    assert server["valid"] and len(server["rows"]) == len(browser["rows"])
+    if preset_id == "feijoa-pp":
+        assert not browser["valid"] and "screening" in browser["warnings"][-1]
+        assert browser["rows"][-1][0] == pytest.approx(0.84015, abs=1e-5)
+        assert browser["rows"][-1][1] == pytest.approx(3, abs=.001)
+    else:
+        assert browser["valid"] and browser["rows"][-1][0] == pytest.approx(8)
+    assert server["valid"] == browser["valid"] and len(server["rows"]) == len(browser["rows"])
     for row, expected in zip(server["rows"], browser["rows"]):
         assert row == pytest.approx(expected, rel=1e-8, abs=1e-9)
+
+
+@pytest.mark.parametrize("film_key", ["banana_map_12c", "feijoa_map_12c"])
+@pytest.mark.parametrize("material", ["PP", "LDPE"])
+def test_hole_law_is_independent_of_crop(film_key, material):
+    data = REGISTRY["package_transports"][film_key]
+    film = film_conductance(data, material)
+    assert combined_conductance(data, material, 12, 100, 0) == film
+    cold = combined_conductance(data, material, 12, 100, 2, .25)
+    warm = combined_conductance(data, material, 20, 100, 2)
+    oxygen = 3600 * 2 * math.pi * .01 ** 2 / 4 * 1.00909e-5 * 285.15 ** 1.724 / .01
+    assert cold["o2"] == pytest.approx(film["o2"] + oxygen)
+    assert cold["co2"] == pytest.approx(film["co2"] + 3 * oxygen)
+    assert cold["nitrogen"] == pytest.approx(.25 * film["o2"] + oxygen)
+    for gas in ("o2", "co2", "ethylene"):
+        assert warm[gas] > cold[gas] > film[gas]
 
 
 def test_film_pressure_and_transport_validation():
     transport = REGISTRY["package_transports"]["banana_map_12c"]
     assert film_conductance(transport, "PP")["o2"] == pytest.approx(55.3 * .08 * .74 / .025 / 24)
-    for bad in [None, {}, transport | {"permeability": {}, "perforation_diffusivity_cm2_day": None},
+    for bad in [None, {}, transport | {"materials": {"PP": {"thickness_mm": .025}}},
                 transport | {"pressure_atm": 0}]:
         with pytest.raises(ValueError):
             film_conductance(bad, "PP")

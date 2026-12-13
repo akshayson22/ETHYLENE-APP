@@ -164,6 +164,24 @@ samples are null with reasons; package scenarios stop before unsupported next
 states and report `stopped_at`. No clamp, artificial tail, invented equilibrium
 or continuation into anoxia is allowed.
 
+## Shared perforation calculation
+
+All package paths use the original avocado implementation based on
+[Sonawane et al., Eqs. 5–8](https://d-nb.info/135339462X/34).
+For N holes of diameter d (cm), A = πd²/4, v = 7.2 cm/s, temperature T (K)
+and thickness L (cm; 0.003 in hole-only mode), in mL/h per fraction difference:
+
+- H(O₂) = 3600 N A × 1.00909e−5 T^1.724 / d
+- H(CO₂) = 3 H(O₂), an application assumption
+- H(C₂H₄) = 3600 N A [0.04 v + 2.4382e−6 T^1.81 / (v^0.05 L^0.25 d^0.8)]
+
+No open holes means H = 0. Add film conductance once where applicable.
+The archived daily diffusivities are not added. The original implementation
+retains a slightly different oxygen factor and uses T^1.81 rather than
+raising ethylene diffusivity to 1.05. Applying this implementation to other
+crops and films is an approximation developed here. Initial quality,
+ripeness and storage conditions affect predictions.
+
 ## Eight-day film comparisons at 12 °C
 
 Film conductance in mL/h per fraction difference is permeability × area ×
@@ -176,7 +194,7 @@ assumes gas can flow through open perforations to compensate a total volume
 deficit (ambient mixture enters) or excess (package mixture leaves). This is
 an additional engineering closure, not the paper's variable-volume solution.
 Flexible mode and zero open holes omit bulk flow; runs can stop early as the
-headspace shrinks. N₂ hole diffusivity uses O₂ as a proxy; editable N₂ film
+headspace shrinks. N₂ hole conductance uses O₂ as a proxy; editable N₂ film
 ratios are generic, not measured for the test films. Feijoa holds volume fixed.
 
 Each triple is O₂ %, CO₂ %, ethylene ppm. Compare simulated day eight with
@@ -184,16 +202,16 @@ reported equilibrium means, not raw time-series observations.
 
 | Study / film | Observed | Paper prediction | App |
 |---|---|---|---|
-| [Banana Table 5](https://doi.org/10.1111/ijfs.13037) PP | 8.2 / 10.3 / 6.93 | 7.7 / 9.7 / 6.68 | 8.425 / 9.127 / 6.083 |
-| Banana LDPE | 8.6 / 4.0 / 4.36 | 8.0 / 3.9 / 4.06 | 8.807 / 4.074 / 4.099 |
-| [Feijoa Table 4](https://doi.org/10.1080/10942912.2016.1160921) PP | 8.2 / 11.5 / 61.76 | 6.8 / 12.3 / 56.37 | 6.344 / 11.850 / 49.095 |
-| Feijoa LDPE | 8.3 / 5.1 / 39.71 | 6.4 / 5.0 / 35.05 | 6.101 / 4.897 / 30.979 |
+| [Banana Table 5](https://doi.org/10.1111/ijfs.13037) PP | 8.2 / 10.3 / 6.93 | 7.7 / 9.7 / 6.68 | 3.904 / 6.080 / 4.764 |
+| Banana LDPE | 8.6 / 4.0 / 4.36 | 8.0 / 3.9 / 4.06 | 5.569 / 3.341 / 3.616 |
+| [Feijoa Table 4](https://doi.org/10.1080/10942912.2016.1160921) PP | 8.2 / 11.5 / 61.76 | 6.8 / 12.3 / 56.37 | No day 8: O₂ screen at 20.16 h |
+| Feijoa LDPE | 8.3 / 5.1 / 39.71 | 6.4 / 5.0 / 35.05 | 3.615 / 3.572 / 28.404 |
 
-Across two films per fruit, endpoint RMSE / MAE by gas (percentage points,
-percentage points, ppm): banana 0.216 / 0.216, 0.831 / 0.623, 0.627 / 0.554;
-feijoa 2.035 / 2.027, 0.286 / 0.276, 10.877 / 10.698. Feijoa underestimates
-oxygen and ethylene in both films. These comparisons are not independent
-validation or trajectory RMSE. The eight-day parity tests compare every
+The shared hole calculation changes these endpoints relative to the original
+banana and feijoa transfer models. In particular, Feijoa PP reaches the 3% O₂
+screen. Do not compare its last sample to an eight-day endpoint or include it
+in endpoint errors. These comparisons are not independent validation or
+trajectory RMSE. The eight-day parity tests compare every
 returned sample between runtimes; redundant plateau extrema within 1e-8 of a
 sample are not inserted. Integration and summary extrema retain full precision.
 

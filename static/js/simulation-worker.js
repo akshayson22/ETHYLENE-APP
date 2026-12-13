@@ -2,6 +2,8 @@
    No adaptive time step, approximation of the model, network or retained data. */
 "use strict";
 let profileInterpolation, modelLoader;
+if(typeof module==='undefined') importScripts(new URL('package-balance.js'+self.location.search,self.location.href).href);
+const packageBalance=typeof module==='undefined'?self.PackageBalance:require('./package-balance.js');
 if(typeof module!=='undefined')profileInterpolation=require('./temperature-interpolation.js');
 else {const helper=new URL('temperature-interpolation.js',self.location.href);helper.search=self.location.search;importScripts(helper.href);profileInterpolation=self.TemperatureInterpolation;}
 function validateParameters(params, spec) {
@@ -35,10 +37,8 @@ function temperatureCoefficients(temperature,diameter,perforations) {
   const T=temperature+273.15,R=8.314472;
   const ko=5.96e8*Math.exp(-36275/(R*T)),ke=1.19e12*Math.exp(-63836/(R*T));
   const decay=Math.exp(-0.695197*Math.exp(-(22871.97195/R)*((1/T)-(1/294.81)))/3600);
-  if(diameter<=0)return [ko,ke,0,0,0,decay];
-  const te=perforations*((0.04*7.2)+((2.4382e-6*T**1.81)/(7.2**0.05*0.003**0.25*diameter**0.8)))*(0.78539816339*diameter**2)*3600;
-  const to=perforations*((T**1.724*1.00909e-5)/diameter)*(0.78539816339*diameter**2)*3600;
-  return [ko,ke,to,3*to,te,decay];
+  const holes=packageBalance.perforationConductance(temperature,diameter*10000,perforations);
+  return [ko,ke,holes.o2,holes.co2,holes.ethylene,decay];
 }
 function simulate(params, spec) {
   if(params.Commodity!==undefined&&params.Commodity!=='avocado'||(params.PackageBasis??'study')!=='study') {
@@ -53,13 +53,7 @@ function simulate(params, spec) {
   let ko=5.96e8*Math.exp(-36275/(R*T)), ke=1.19e12*Math.exp(-63836/(R*T));
   const k=0.695197*Math.exp(-(22871.97195/R)*((1/T)-(1/294.81))), capacity=2.842475151*(mryan/1000)*1e6/(V/1000);
   let decay=Math.exp(-k*dt);
-  let to=0, tc=0, te=0;
-  if (diameter>0) {
-    const transmissionE=((0.04*7.2)+((2.4382e-6*T**1.81)/(7.2**0.05*0.003**0.25*diameter**0.8)))*(0.78539816339*diameter**2)*3600;
-    const transmissionO=((T**1.724*1.00909e-5)/diameter)*(0.78539816339*diameter**2)*3600;
-    te=NumberofPerfo*transmissionE;to=NumberofPerfo*transmissionO;
-    tc=3*to;
-  }
+  let {o2:to,co2:tc,ethylene:te}=packageBalance.perforationConductance(StorageTemperature,Perforationdiamicron,NumberofPerfo);
   const tailStart=Math.max(Math.floor(steps*0.9),steps-21600), tailHours=(steps-tailStart)*dt;
   function stats(initial) {return {end:initial,min:initial,max:initial,peak_day:dt/24,auc_hours:0,prev:initial,tailMin:Infinity,tailMax:-Infinity};}
   const oxygen=stats(20.9), co2=stats(0), bare=stats(0), filtered=stats(0), exhausted=stats(0);
@@ -134,7 +128,7 @@ if(typeof self!=="undefined") self.onmessage=async event=>{
     if(event.data.params.Commodity&&event.data.params.Commodity!=='avocado'||(event.data.params.PackageBasis??'study')!=='study') {
       if(!modelLoader)modelLoader=(async()=>{
         const local=name=>{const url=new URL(name,self.location.href);url.search=self.location.search;return url.href;};
-        importScripts(...['profile-editing.js','published-models.js','package-balance.js','commodity-models.js'].map(local));
+        importScripts(...['profile-editing.js','published-models.js','commodity-models.js'].map(local));
         const responses=await Promise.all(['../commodity-models.json','../commodities.json'].map(name=>fetch(local(name),{credentials:'same-origin'})));
         if(responses.some(response=>!response.ok))throw Error('Release model data could not be loaded. Reload the page.');
         const [registry,catalog]=await Promise.all(responses.map(response=>response.json()));self.CommodityModels.configure(registry,catalog);

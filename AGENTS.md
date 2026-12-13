@@ -5,6 +5,7 @@
   and open-panel switches with tools/commodity_acceptance.cjs.
 
 - Preserve the published ethylene, oxygen, carbon-dioxide, perforation, respiration, scavenger, and time-step equations unless explicitly requested.
+- Keep one perforation law per runtime across all produce and materials. Test film-only, parallel paths, temperature response and screening stops; distinguish package assumptions from crop fits.
 - Variable temperature is an explicitly requested scenario extension: keep Python
   and worker interpolation/coefficient evaluation aligned per second,
   <=151 points, 0–30 °C, arbitrary change times, no persisted inputs. Constant profiles

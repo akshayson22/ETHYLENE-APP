@@ -80,7 +80,7 @@
     if(params.PackageBasis!=='shared'||!['HDPE','Other'].includes(material))return film;
     const [area,thickness,o2,co2,ethylene]=['FilmArea','ThicknessMM','OxygenP','CarbonP','EthyleneP'].map(key=>finite(params[key],key));
     if(Math.min(area,thickness,o2,co2,ethylene)<=0)throw Error('Supply positive area, thickness and all permeabilities.');
-    return {...film,effective_area_m2:area,source_table:'User film inputs; published perforation diffusivities only',
+    return {...film,effective_area_m2:area,source_table:'User film inputs; shared avocado perforation equations',
       materials:{[material]:{thickness_mm:thickness,permeability_cm3_mm_m2_day_atm:{o2,co2,ethylene}}}};
   }
   function validateCase(params) {
@@ -194,7 +194,7 @@
         const transport=metadata.package_transport;
         const basis=metadata.package_balance_basis;
         basis.pressure_kpa=transport.pressure_atm*101.325;
-        basis.notice='Film transfer assumes 0.74 atm and 12 °C coefficients; biological rates follow the temperature profile.';
+        basis.notice='Film transfer assumes 0.74 atm and 12 °C coefficients; hole exchange and biological rates follow the temperature profile.';
         if(transport.variable_headspace){
           const method=params.HeadspaceMode==='vented'&&params.NumberofPerfo&&params.Perforationdiamicron
             ?'Pressure-balanced bulk flow through open perforations.':'Flexible headspace without bulk flow.';

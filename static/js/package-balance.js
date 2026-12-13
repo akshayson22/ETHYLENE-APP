@@ -14,11 +14,11 @@
     if(fractions&&result.o2+result.co2>1)throw new RangeError('Oxygen and carbon dioxide fractions exceed one.');
     return result;
   }
-  function transport(temperature,diameterUm,perforations) {
+  function transport(temperature,diameterUm,perforations,thicknessCm=0.003) {
     if(diameterUm===0||perforations===0)return {o2:0,co2:0,ethylene:0};
     const kelvin=temperature+273.15,diameter=diameterUm/10000,area=0.78539816339*diameter**2;
     const oxygen=perforations*(kelvin**1.724*1.00909e-5/diameter)*area*3600;
-    const ethylene=perforations*(0.04*7.2+2.4382e-6*kelvin**1.81/(7.2**0.05*0.003**0.25*diameter**0.8))*area*3600;
+    const ethylene=perforations*(0.04*7.2+2.4382e-6*kelvin**1.81/(7.2**0.05*thicknessCm**0.25*diameter**0.8))*area*3600;
     return {o2:oxygen,co2:3*oxygen,ethylene};
   }
   function advanceWithConductance(state,rates,massKg,headspaceL,temperatureC,conductance,seconds=1) {
@@ -52,19 +52,17 @@
       return [key,q*area/thickness/24*number(transportData.pressure_atm??1,"film pressure",Infinity,true)];
     }));
   }
+  function combinedConductance(data,material,temperature,diameter,count,nitrogenRatio=null) {
+    const film=filmConductance(data,material);
+    const holes=transport(temperature,diameter,count,data.materials[material].thickness_mm/10);
+    if(nitrogenRatio!==null)film.nitrogen=film.o2*nitrogenRatio+holes.o2;
+    for(const gas of Object.keys(OUTSIDE))film[gas]+=holes[gas];
+    return film;
+  }
   function advanceWithFilm(state,rates,massKg,headspaceL,temperatureC,diameterUm,perforations,transportData,material,seconds=1) {
     const temperature=number(temperatureC,'temperature',30),diameter=number(diameterUm,'perforation diameter',900),count=number(perforations,'perforation count',200);
     if(!Number.isInteger(count))throw new RangeError('Perforation count must be an integer.');
-    const conductance=filmConductance(transportData,material);
-    if(diameter&&count){
-      const anchor=number(transportData.temperature_anchor_c,'transport temperature',30),d=diameter/10000;
-      const area=Math.PI*d*d/4,epsilon=d*.5,thickness=transportData.materials[material].thickness_mm/10;
-      if(!transportData.perforation_diffusivity_cm2_day||typeof transportData.perforation_diffusivity_cm2_day!=='object')throw new RangeError('Published perforation coefficients are incomplete.');
-      for(const key of Object.keys(OUTSIDE)){
-        const diffusion=number(transportData.perforation_diffusivity_cm2_day[key],`${key} hole diffusivity`,Infinity,true);
-        conductance[key]+=count*diffusion*area/(thickness+epsilon)/24;
-      }
-    }
+    const conductance=combinedConductance(transportData,material,temperature,diameter,count);
     return advanceWithConductance(state,rates,massKg,headspaceL,temperature,conductance,seconds);
   }
   function advanceWithVariableHeadspace(state,rates,massKg,headspaceL,temperatureC,diameterUm,perforations,transportData,material,nitrogenFilmRatioOfOxygen,seconds=1,pressureBalanced=false) {
@@ -73,19 +71,8 @@
     const temperature=number(temperatureC,'temperature',30),nitrogenFilmRatio=number(nitrogenFilmRatioOfOxygen,'nitrogen-to-oxygen film permeability ratio',5);
     const diameter=number(diameterUm,'perforation diameter',900),count=number(perforations,'perforation count',200);
     if(!Number.isInteger(count))throw new RangeError('Perforation count must be an integer.');
-    const dt=number(seconds,'step seconds',1,true)/3600,conductance=filmConductance(transportData,material);
-    conductance.nitrogen=conductance.o2*nitrogenFilmRatio;
-    if(diameter&&count){
-      const d=diameter/10000,area=Math.PI*d*d/4,epsilon=d*.5;
-      const thickness=number(transportData.materials[material].thickness_mm,'film thickness',Infinity,true)/10;
-      const diffusivity=transportData.perforation_diffusivity_cm2_day;
-      for(const key of Object.keys(OUTSIDE)){
-        const diffusion=number(diffusivity?.[key],`${key} hole diffusivity`,Infinity,true);
-        conductance[key]+=count*diffusion*area/(thickness+epsilon)/24;
-      }
-      const nitrogenDiffusion=number(diffusivity?.nitrogen,'nitrogen hole diffusivity',Infinity,true);
-      conductance.nitrogen+=count*nitrogenDiffusion*area/(thickness+epsilon)/24;
-    }
+    const dt=number(seconds,'step seconds',1,true)/3600;
+    const conductance=combinedConductance(transportData,material,temperature,diameter,count,nitrogenFilmRatio);
     const outside={o2:OUTSIDE.o2,co2:OUTSIDE.co2,ethylene:OUTSIDE.ethylene,nitrogen:1-OUTSIDE.o2-OUTSIDE.co2};
     const fractions={o2:current.o2,co2:current.co2,ethylene:current.ethylene*1e-6,
       nitrogen:1-current.o2-current.co2-current.ethylene*1e-6};
@@ -111,7 +98,7 @@
   function rqFromRates(oxygen,co2) {number(oxygen,'oxygen rate');number(co2,'carbon dioxide rate');return oxygen===0?null:number(co2/oxygen,'calculated RQ');}
   function oxygenFromCo2(co2,rq) {return number(number(co2,'carbon dioxide rate')/number(rq,'RQ',Infinity,true),'derived oxygen rate');}
   function co2FromOxygen(oxygen,rq) {return number(number(oxygen,'oxygen rate')*number(rq,'RQ',Infinity,true),'derived carbon dioxide rate');}
-  const api={advance,advanceWithFilm,advanceWithVariableHeadspace,filmConductance,rqFromRates,oxygenFromCo2,co2FromOxygen,
+  const api={perforationConductance:transport,advance,advanceWithFilm,advanceWithVariableHeadspace,filmConductance,rqFromRates,oxygenFromCo2,co2FromOxygen,
     cm3DayToMlHour:value=>number(value,'daily gas rate')/24,
     cm3EthyleneDayToUlHour:value=>number(number(value,'daily ethylene rate')*(1000/24),'hourly ethylene rate')};
   if(typeof module!=='undefined')module.exports=api;else root.PackageBalance=api;

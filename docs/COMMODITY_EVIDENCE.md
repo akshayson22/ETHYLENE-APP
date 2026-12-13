@@ -65,11 +65,11 @@ measurement window or independent validation of the integrated trajectory.
 Thirteen non-avocado scopes permit a separately labelled engineering scenario:
 two published MMU kernels, a static Conference-pear physiology model, and ten
 bounded range models. Banana and feijoa use registry-owned published PP/LDPE
-film plus perforation coefficients at their source temperature; banana also
+film data plus the avocado-based hole calculation at profile temperature; banana also
 offers pressure-balanced perforations or variable headspace. Its nitrogen film coefficient is an editable
 material-specific generic N₂:O₂ permeability-ratio estimate, because the banana
 paper does not tabulate that film coefficient. Nitrogen perforation exchange is
-calculated separately assuming O₂ diffusivity for N₂. Conference pear
+calculated using O₂ hole conductance. Conference pear in original mode
 and range models use perforation-only transport. These
 are still exploratory combinations and do not claim new package validation.
 The shared registry discloses its volume convention: rates are treated as

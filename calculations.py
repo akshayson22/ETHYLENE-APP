@@ -1,6 +1,8 @@
 import math
 import numpy as np
 
+from package_balance import perforation_conductance
+
 def validate_temperature_profile(params):
     """Validate the bounded supply-chain profile and interpolation mode."""
     if params.get("TemperatureInterpolation", "linear") not in ("linear", "smooth"):
@@ -99,11 +101,8 @@ def temperature_coefficients(temperature, diameter, perforations):
     ko = 5.96e8 * math.exp(-36275 / (8.314472 * kelvin))
     ke = 1.19e12 * math.exp(-63836 / (8.314472 * kelvin))
     decay = math.exp(-0.695197 * math.exp(-(22871.97195 / 8.314472) * (1 / kelvin - 1 / 294.81)) / 3600)
-    if diameter <= 0:
-        return ko, ke, 0.0, 0.0, 0.0, decay
-    te = perforations * ((0.04 * 7.2) + ((2.4382e-6 * kelvin ** 1.81) / (7.2 ** 0.05 * 0.003 ** 0.25 * diameter ** 0.8))) * (0.78539816339 * diameter ** 2) * 3600
-    to = perforations * ((kelvin ** 1.724 * 1.00909e-5) / diameter) * (0.78539816339 * diameter ** 2) * 3600
-    return ko, ke, to, 3 * to, te, decay
+    holes = perforation_conductance(temperature, diameter * 10000, perforations)
+    return ko, ke, holes["o2"], holes["co2"], holes["ethylene"], decay
 
 def run_simulation(params):
     """
@@ -159,8 +158,6 @@ def run_simulation(params):
     V = Vp - Vf  # Headspace volume, mL
 
     # Storage parameters
-    AirVelocity = 7.2  # cm s^-1
-    L = 0.003  # cm
 
     T = StorageTemperature + 273.15  # K
     R = 8.314472  # J mol^-1 K^-1
@@ -184,22 +181,10 @@ def run_simulation(params):
     qryanmax0 = 2.842475151  # L kg^-1 of scavenger
     qryanmax = qryanmax0 * (mryan / 1000.0) * (10**6) / (V / 1000.0)  # ppm
 
-    if Perfodiameter <= 0:
-        TotalTransethy = 0.0
-        TotalTransoxy = 0.0
-        TotalTransco2 = 0.0
-    else:
-        # Transmission via perforations
-        Transethy = ((0.04 * AirVelocity) + (((2.4382e-6) * (T**1.81)) /
-                        ((AirVelocity**0.05) * (L**0.25) * (Perfodiameter**0.8)))) * \
-            (0.78539816339 * (Perfodiameter**2)) * 3600.0
-
-        Transoxy = (((T**1.724) * 1.00909e-5) /
-                    (Perfodiameter)) * (0.78539816339 * (Perfodiameter**2)) * 3600.0
-
-        TotalTransethy = NumberofPerfo * Transethy
-        TotalTransoxy = NumberofPerfo * Transoxy
-        TotalTransco2 = 3.0 * TotalTransoxy  # CO2 transmission = 3×O2
+    holes = perforation_conductance(StorageTemperature, Perforationdiamicron, NumberofPerfo)
+    TotalTransoxy = holes["o2"]
+    TotalTransco2 = holes["co2"]
+    TotalTransethy = holes["ethylene"]
 
     # Time grid
     dur = Test_days * 24.0  # h

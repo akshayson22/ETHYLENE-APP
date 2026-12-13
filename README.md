@@ -20,7 +20,10 @@ database or retained simulation inputs/results are required.
 
 The picker offers four temperature- and O₂-responsive models: avocado, banana,
 feijoa and Conference pear. Choose **Shared film** to compare them with identical
-transport assumptions. Original settings preserve the study-specific solvers.
+All packages use the same temperature-dependent avocado hole calculation.
+Film permeability adds a separate pathway; crop-specific kinetics set production
+and uptake. Initial quality and storage conditions can change these estimates.
+The registry retains 28 scopes for compatibility:
 The registry retains 28 scopes for compatibility:
 
 - Original avocado package model: [Sonawane et al.](https://doi.org/10.1016/j.postharvbio.2023.112734),

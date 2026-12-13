@@ -43,7 +43,7 @@ window.showCommodityMethods = function(item, model, registry) {
         const pairs = ['V','Km','Ki'].filter(k => k + '_A' in params)
           .map(k => k + ': ' + params[k + '_A'] + ' / ' + params[k + '_Ea_kJ']);
         equation(gas + ' · ' + pairs.join('  ·  '));
-      }
+  }
       equation('rO = vO / 24    rC = vC / 24    rE = 1000 vE / 24');
       note('Rate profile: up to ' + model.max_package_hours + ' h. Package: up to ' + model.package_validation_hours + ' h. Gas and temperature limits still apply.');
     } else if (model.family === 'pear_static') {
@@ -92,22 +92,22 @@ window.showCommodityMethods = function(item, model, registry) {
         (legacy && !shared ? '0' : '0.0004') + '; ambient and initial ethylene = 0. Display x and y as 100x and 100y (%).');
       note('N = hole count, d = diameter (µm) / 10000 in cm, A = πd²/4 in cm². G = gas conductance (mL h⁻¹).');
       const list = values => Object.entries(values).map(([k,v])=>k+' '+v).join(', ');
+      heading('Shared perforation model · all produce');
+      equation('Hₒ = 3600 N A (1.00909 × 10⁻⁵ T^1.724) / d\nH꜀ = 3 Hₒ\nHₑ = 3600 N A [0.04 v + 2.4382 × 10⁻⁶ T^1.81 / (v^0.05 L^0.25 d^0.8)]');
+      note('H in mL h⁻¹. T in K follows the profile; air speed v = 7.2 cm/s. No holes means zero hole transfer. Threefold CO₂ transfer is an app assumption.');
       if (film) {
-        equation('Gᵢ = [qᵢ S P / l + N Dᵢ A / (l/10 + d/2)] / 24');
-        note('Film area S = ' + film.effective_area_m2 + ' m², P = ' + film.pressure_atm + ' atm. Transfer constants at ' + film.temperature_anchor_c + ' °C. D (cm² day⁻¹): ' + list(film.perforation_diffusivity_cm2_day));
+        equation('Gᵢ = Hᵢ + qᵢ S P / (24 l)    L = l / 10 cm');
+        note('Film presets: area S = ' + film.effective_area_m2 + ' m², P = ' + film.pressure_atm + ' atm. Film permeability stays at its ' + film.temperature_anchor_c + ' °C reference. Custom films use your measurements.');
         for (const [name, material] of Object.entries(film.materials)) {
           note(name + ' · thickness l = ' + material.thickness_mm + ' mm; permeability q (cm³ mm m⁻² day⁻¹ atm⁻¹): ' + list(material.permeability_cm3_mm_m2_day_atm));
         }
       } else {
-        equation('Gₒ = 3600 N A (1.00909 × 10⁻⁵ T^1.724) / d\nG꜀ = 3 Gₒ\nGₑ = 3600 N A [0.04 × 7.2 + 2.4382 × 10⁻⁶ T^1.81 / (7.2^0.05 × 0.003^0.25 × d^0.8)]');
-        if (legacy) {
-          note('The running simulation uses the legacy expressions above. Air speed is 7.2 cm/s and film thickness is 0.003 cm. Threefold CO₂ transfer is an app assumption.');
-          heading('Published transfer equations for comparison · Eqs. 5–8');
-          equation('Dₒ = 1.129 × 10⁻⁵ T^1.724    Dₑ = 8.731 × 10⁻⁶ T^1.81\nGₒ = 3600 N A × 0.893 Dₒ / d\nGₑ = 3600 N A [0.04 v + 0.5 Dₑ^1.05 / (v^0.05 L^0.25 d^0.8)]');
-          note('D is diffusivity (cm²/s), v air speed (cm/s) and L thickness (cm). The legacy oxygen coefficient differs slightly. The printed ethylene correlation raises the entire diffusivity to 1.05, whereas the app retains the original temperature exponent 1.81.');
-        }
-        note('Hole transfer is a packaging assumption, not a produce-specific rate fit. No holes means zero hole transfer.');
+        equation('Gᵢ = Hᵢ    L = 0.003 cm');
       }
+      heading('Published transfer equations for comparison · Eqs. 5–8');
+      equation('Dₒ = 1.129 × 10⁻⁵ T^1.724    Dₑ = 8.731 × 10⁻⁶ T^1.81\nGₒ = 3600 N A × 0.893 Dₒ / d\nGₑ = 3600 N A [0.04 v + 0.5 Dₑ^1.05 / (v^0.05 L^0.25 d^0.8)]');
+          note('D is diffusivity (cm²/s), v air speed (cm/s) and L thickness (cm). The legacy oxygen coefficient differs slightly. The printed ethylene correlation raises the entire diffusivity to 1.05, whereas the app retains the original temperature exponent 1.81.');
+      note('Developed here: the avocado package transfer calculation is paired with each crop’s own rates and, where selected, film permeability. This is a package approximation, not a new fit to produce data.');
       if (film?.variable_headspace) {
         note(film.nitrogen_note);
         note('Default N₂/O₂ film ratios: ' + list(film.nitrogen_film_permeability_ratio_of_oxygen));

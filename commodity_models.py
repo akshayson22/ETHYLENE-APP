@@ -268,7 +268,7 @@ def resolve_transport(model, params):
     config = {"thickness_mm": thickness,
               "permeability_cm3_mm_m2_day_atm": dict(zip(("o2", "co2", "ethylene"), values))}
     return {**film, "effective_area_m2": area, "materials": {material: config},
-            "source_table": "User film inputs; published perforation diffusivities only"}
+            "source_table": "User film inputs; shared avocado perforation equations"}
 
 
 
@@ -405,7 +405,7 @@ def simulate_case(params):
             film = metadata["package_transport"]
             basis = metadata["package_balance_basis"]
             basis["pressure_kpa"] = film["pressure_atm"] * 101.325
-            basis["notice"] = "Film transfer assumes 0.74 atm and 12 °C coefficients; biological rates follow the temperature profile."
+            basis["notice"] = "Film transfer assumes 0.74 atm and 12 °C coefficients; hole exchange and biological rates follow the temperature profile."
             if film.get("variable_headspace"):
                 method = ("Pressure-balanced bulk flow through open perforations." if
                           params["HeadspaceMode"] == "vented" and params["NumberofPerfo"] and params["Perforationdiamicron"]
