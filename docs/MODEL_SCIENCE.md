@@ -13,7 +13,16 @@ explains decisions rather than introducing a second coefficient store.
 
 ## Coverage matrix
 
-All 28 UI choices are retained. The count includes cultivars and shared groups,
+The selector requires three gas rates responsive to temperature and oxygen,
+plus an implemented package path: avocado, banana, feijoa and Conference pear.
+PackageBasis=shared with ScenarioMode=exploratory uses fixed measured free
+headspace, no scavenger, the feijoa_map_12c transport contract (including
+0.74 atm) and the selected crop's own rate kernel. HDPE/Other require
+FilmArea (m²), ThicknessMM and OxygenP, CarbonP, EthyleneP in cm³ mm/m²/day/atm
+at 12 °C. Both film and perforation pathways contribute. Compare only within
+overlapping domains. No new parameters were estimated. Require physical models
+first, parameter uncertainty, significance and independent-lot checks before
+promoting any new fit. All 28 registry records remain available internally. The count includes cultivars and shared groups,
 not 28 independently validated species. There is one unchanged legacy package
 model, two published MMU kernels, one static pear kernel, ten range models and
 fourteen reference-only choices. Thirteen non-avocado scopes allow explicitly

@@ -170,7 +170,7 @@ aging, gas inhibition or experimental package validation.
 The UI reference catalog adds Golden Delicious, grouped Anjou/Bosc/Comice, fig,
 persimmon, whole pomegranate, Paluma guava evidence, feijoa and Conference pear.
 Its original 20 commodity choices and numeric values remain unchanged. The new
-total of 28 choices includes cultivar/study scopes, not 28 independent full gas
+total of 28 registry records includes cultivar/study scopes, not 28 independent full gas
 models. Golden Delicious, grouped pear and fig have finite joint temperature
 tables. Persimmon/pomegranate preserve missing or censored ethylene. Guava has
 reported observations but no fabricated joint-age curve. Feijoa/Conference

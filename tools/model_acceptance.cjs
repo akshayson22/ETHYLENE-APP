@@ -70,8 +70,9 @@ const path=require('node:path');
       const models=await page.locator('#modelRegistry').evaluate(node=>JSON.parse(node.textContent).models);
       await page.locator('#autoUpdate').uncheck();let enabled=0;
       for(const[id,model]of Object.entries(models)) {
-        if(['legacy','reference'].includes(model.family))continue;
+        if(['legacy','reference','range'].includes(model.family))continue;
         await page.locator('#commoditySelect').selectOption(id);
+        await page.locator('#modelScenarioMode').selectOption('rates');
         await page.locator('[name="Test_days"]').fill('0.01');
         const temperature=model.family==='pear_static'?18:(model.temperature[0]+model.temperature[1])/2;
         await page.locator('[name="StorageTemperature"]').fill(String(temperature));

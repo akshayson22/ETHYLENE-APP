@@ -42,7 +42,7 @@
 - The owner-authorized multi-commodity extension uses two versioned contracts:
   `static/commodities.json` for reference facts and `static/commodity-models.json`
   as the single coefficient/capability source for Python and JS. Preserve all 28
-  scope choices: legacy avocado, two published MMU rate models, one static pear
+  registry records (expose only legacy, MMU and static pear models with package support; check shared film parity and keep original settings intact): legacy avocado, two published MMU rate models, one static pear
   model, ten bounded range models and fourteen reference-only choices. Shared
   cultivar groups are not independent biological validations.
 - Never transplant avocado kinetics, RQ, density or scavenger coefficients to

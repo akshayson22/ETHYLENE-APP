@@ -22,6 +22,36 @@ BASE = {"Wp": 0.5, "StorageTemperature": 5, "Test_days": 0.001,
         "ScenarioMode": "rates"}
 
 
+@pytest.mark.parametrize("film", ["PP", "LDPE", "HDPE", "Other"])
+def test_common_package_only_changes_biology(film):
+    custom = dict(FilmArea=.09, ThicknessMM=.03, OxygenP=70, CarbonP=250, EthyleneP=80)
+    cases = [case_for(key, StorageTemperature=15, ScenarioMode="exploratory", PackageBasis="shared",
+                      FilmMaterial=film, FreeHeadspaceL=1, EngineeringAcknowledged=True,
+                      **(custom if film in ("HDPE", "Other") else {}))
+             for key in ("avocado", "banana", "feijoa", "conference-pear")]
+    transport = None
+    for params, js in zip(cases, node_values("simulate", cases)):
+        result = simulate_case(parse_case(params))
+        assert result["valid"] and js["value"]["valid"]
+        actual = result["model"]["package_transport"]
+        assert actual == js["value"]["model"]["package_transport"]
+        if transport is not None:
+            assert transport == actual
+        transport = actual
+        for a, b in zip(result["rows"], js["value"]["rows"], strict=True):
+            assert a == pytest.approx(b, rel=1e-8, abs=1e-10)
+
+
+def test_shared_rejects_missing_film_or_air_only_data():
+    cases = [case_for(key, ScenarioMode="exploratory", PackageBasis="shared", FilmMaterial=film,
+                      FreeHeadspaceL=1, EngineeringAcknowledged=True)
+             for key, film in (("banana", "HDPE"), ("apple", "PP"))]
+    for case, js in zip(cases, node_values("simulate", cases)):
+        with pytest.raises(ValueError):
+            simulate_case(case)
+        assert js["error"]
+
+
 def context_for(commodity):
     return {"stage": "DCA4M31", "density": 1000} if commodity == "conference-pear" else {}
 

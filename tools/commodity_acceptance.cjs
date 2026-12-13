@@ -13,7 +13,7 @@ const assert=require('node:assert/strict');
       const ready=()=>page.waitForFunction(()=>/^(Updated|Incomplete)/.test(document.querySelector('#simulationStatus').textContent));
       await ready();assert.equal(await page.locator('#commoditySelect').inputValue(),'avocado');assert.equal(await page.locator('[name=StorageTemperature]').inputValue(),'5');
       assert.equal(await page.locator('#profileMode,#profileDensity').count(),0);
-      assert.equal(await page.locator('#commoditySelect option').count(),28);
+      assert.equal(await page.locator('#commoditySelect option').count(),4);
       const models=await page.locator('#modelRegistry').evaluate(node=>JSON.parse(node.textContent).models);
       const ids=await page.locator('#commoditySelect option').evaluateAll(nodes=>nodes.map(node=>node.value));
       const methods=page.locator('#modelMethods');
@@ -21,7 +21,7 @@ const assert=require('node:assert/strict');
       assert.equal(await methods.evaluate(node=>node.open),false);
       await methods.locator('summary').click();
       const catalog=await page.locator('#commodityConfig').evaluate(node=>JSON.parse(node.textContent));
-      for (const item of catalog.commodities) {
+      for (const item of catalog.commodities.filter(item=>ids.includes(item.id))) {
         await page.locator('#commoditySelect').selectOption(item.id);
         const model=models[item.id];
         const sources=await page.locator('#sourceReferences a').evaluateAll(nodes=>nodes.map(node=>node.href));
@@ -46,56 +46,37 @@ const assert=require('node:assert/strict');
       assert.match(await methods.innerText(),/Michaelis/);
       assert.ok(await page.locator('#avocadoResults').isHidden());
       await methods.locator('summary').click();
-      for(const id of ids.filter(id=>models[id].family==='reference')) {
-        await page.locator('#commoditySelect').selectOption(id);await ready();
-        assert.ok(await page.locator('#referenceResults').isVisible());assert.ok(!await page.locator('#avocadoResults').isVisible());
-        assert.ok(await page.locator('[name=Vl]').isDisabled());
-        assert.match(await page.locator('#sourceReferences a').first().getAttribute('href'),/^https:\/\//);
-        assert.equal(await page.locator('#referenceResults .metric-card').count(),2);
-        if(id==='guava') {
-          assert.ok(await page.locator('#researchEvidenceResults').isVisible());
-          assert.equal(await page.locator('#researchEvidenceResults tbody tr').count(),3);
-          assert.match(await page.locator('#researchEvidenceResults').innerText(),/84 h/);
-          assert.match(await page.locator('#researchEvidenceResults').innerText(),/156 h/);
-        } else assert.ok(await page.locator('#researchEvidenceResults').isHidden(),`Unexpected evidence card for ${id}`);
-        assert.ok(!await page.locator('#exportCsv').isDisabled());
-        assert.ok(!await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),`Overflow ${id}/${width}`);
+      assert.deepEqual(ids.sort(),['avocado','banana','conference-pear','feijoa']);
+      assert.equal(catalog.commodities.length,28);
+      await page.locator('#packageBasis').selectOption('shared');
+      await page.locator('[name=Test_days]').fill('0.001');
+      await page.locator('[name=StorageTemperature]').fill('15');
+      for(const id of ids){
+        await page.locator('#commoditySelect').selectOption(id);
+        if(id==='conference-pear'){
+          await page.locator('#modelStage').selectOption('DCA8M');
+          await page.locator('#modelDensity').fill('970');
+        }
+        await page.locator('#modelHeadspace').fill('1');
+        await page.locator('#modelEngineeringAcknowledged').check();
+        await ready();
+        assert.equal(await page.locator('#exportCsv').isDisabled(),false,id);
+        assert.equal(await page.locator('#modelResults svg').count(),2);
       }
-      await page.locator('#commoditySelect').selectOption('mango');await page.getByRole('heading',{name:'Green-mature mango respiration',exact:true}).waitFor();
-      assert.ok(await page.locator('#researchEvidenceResults').isVisible());
-      assert.match(await page.locator('#researchEvidenceResults').innerText(),/Green-mature mango respiration/);
-      assert.match(await page.locator('#researchEvidenceResults').innerText(),/14\.5/);
-      assert.match(await page.locator('#researchEvidenceResults').innerText(),/16\.5/);
-      assert.match(await page.locator('#researchEvidenceResults a').getAttribute('href'),/10\.1016\/j\.biosystemseng\.2007\.10\.005/);
-      await page.locator('[name=StorageTemperature]').fill('30');await ready();
-      assert.match(await page.locator('#researchEvidenceResults').innerText(),/59\.7/);
-      assert.match(await page.locator('#researchEvidenceResults').innerText(),/55/);
-      await page.locator('[name=StorageTemperature]').fill('5');await ready();
-      await page.locator('#commoditySelect').selectOption('plum');await ready();
-      assert.ok(await page.locator('#researchEvidenceResults').isVisible());
-      assert.match(await page.locator('#researchEvidenceResults').innerText(),/log-linearly/);
-      assert.match(await page.locator('#researchEvidenceResults').innerText(),/unresolved/i);
-      assert.match(await page.locator('#researchEvidenceResults').innerText(),/complete three-gas model/);
-      await page.locator('#commoditySelect').selectOption('cucumber');await ready();
-      assert.match(await page.locator('#referenceResults').innerText(),/Not available at this temperature/);
-      const downloadPromise=page.waitForEvent('download');await page.locator('#exportCsv').click();const download=await downloadPromise;
-      assert.equal(download.suggestedFilename(),'cucumber-reference-air-rates.csv');
-      let csv='';for await(const chunk of await download.createReadStream())csv+=chunk.toString();
-      assert.match(csv,/reference air rates/);assert.match(csv,/blanks: unavailable/);assert.match(csv,/produce-facts-sheets\/cucumber/);
-      const row=csv.split('\n').find(line=>line.startsWith('0,'));assert.equal(row,'0,5,,,,');
-      await page.locator('#reference-temperature-respiration').selectOption('20');
-      assert.match(await page.locator('#referenceResults .metric-card').first().innerText(),/7.*24/);
-      await page.locator('[name=StorageTemperature]').fill('20');await ready();
-      assert.ok(await page.locator('#referenceResults svg').count()===2);
-      await page.locator('#commoditySelect').selectOption('carrot');await ready();
-      assert.match(await page.locator('#referenceResults .metric-card').nth(1).innerText(),/Not available/);
+      await page.locator('#modelFilmMaterial').selectOption('HDPE');
+      assert.equal(await page.locator('#parameterForm').evaluate(form=>form.checkValidity()),false);
+      for(const [key,value] of Object.entries({FilmArea:.08,ThicknessMM:.03,OxygenP:50,CarbonP:200,EthyleneP:80}))
+        await page.locator('#model'+key).fill(String(value));
+      await ready();
+      assert.equal(await page.locator('#exportCsv').isDisabled(),false);
+      await page.locator('#packageBasis').selectOption('study');
       await page.locator('#commoditySelect').selectOption('avocado');await ready();
       assert.ok(await page.locator('#avocadoResults').isVisible());assert.ok(!await page.locator('[name=Vl]').isDisabled());
       assert.equal(await page.locator('#metricsRegion .metric-card').count(),3);
       assert.equal(posts,0);assert.deepEqual(errors,[]);
       assert.equal(await page.locator('#commodityIcon').evaluate(node=>getComputedStyle(node).animationName),'none');
       if(width===320)await page.screenshot({path:'../outputs/ethylene-commodities-mobile.png',fullPage:true});
-      console.log(`PASS ${width}: 28 scopes with reference-only isolation, 5C default, gaps, original citations, safe CSV, responsive and reduced motion; 0 POSTs`);
+      console.log(`PASS ${width}: four complete scopes, shared packages, original citations, responsive and reduced motion; 0 POSTs`);
       await context.close();
     }
   }finally{await browser.close();}

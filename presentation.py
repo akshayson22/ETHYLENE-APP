@@ -10,7 +10,7 @@ PARAMETERS = json.loads((Path(__file__).parent / "static/parameters.json").read_
 
 
 def parse_parameters(values):
-    if values.get("Commodity", "avocado") != "avocado":
+    if values.get("Commodity", "avocado") != "avocado" or values.get("PackageBasis", "study") != "study":
         from commodity_models import parse_case
         return parse_case(values)
     params = {}

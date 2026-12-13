@@ -96,6 +96,15 @@ def evaluate_rate(commodity, temperature, *, oxygen=0.209, co2=0.0004,
         finite(value, name)
     if oxygen < 0 or co2 < 0 or oxygen + co2 > 1 or elapsed_h < 0:
         raise ValueError("Gas fractions and elapsed time are invalid.")
+    if family == "legacy" and experimental and package_mode:
+        from calculations import production_rates
+        if not 0 <= temperature <= 30:
+            raise ValueError("Avocado temperature must be 0–30 °C.")
+        raw = production_rates(temperature, oxygen)
+        rates = {"o2": raw["oxygen_consumption_ml_kg_h"], "co2": raw["respiration_co2_ml_kg_h"],
+                 "ethylene": raw["ethylene_production_ul_kg_h"]}
+        return {**rates, "rq": 0.85, "rq_status": "published",
+                "bounds": {key: [value, value] for key, value in rates.items()}}
     if family in ("reference", "legacy"):
         raise ValueError("Use the reference explorer or original avocado solver for this commodity.")
     if not model["temperature"][0] <= temperature <= model["temperature"][1]:
@@ -165,9 +174,16 @@ def validate_case(params):
     if any(key in params for key in ("ModelCoefficients", "Registry", "Capability", "package_model")):
         raise ValueError("Scientific coefficients and capabilities are server-owned.")
     model = model_for(params.get("Commodity"))
+    if params.get("PackageBasis", "study") not in ("study", "shared"):
+        raise ValueError("Invalid packaging basis.")
+    if params.get("PackageBasis") == "shared":
+        if (model["family"] not in ("legacy", "mmu_arrhenius", "pear_static")
+                or params.get("ScenarioMode") != "exploratory" or "HeadspaceMode" in params):
+            raise ValueError("Shared transport requires a complete model and fixed headspace.")
+        model = {**model, "package": "exploratory", "package_transport_key": "feijoa_map_12c"}
     if "HeadspaceMode" in params and (params["Commodity"] != "banana" or params.get("ScenarioMode") != "exploratory"):
         raise ValueError("Headspace mode requires a banana package.")
-    if model["family"] in ("legacy", "reference"):
+    if model["family"] == "reference" or (model["family"] == "legacy" and params.get("PackageBasis") != "shared"):
         raise ValueError("This is not an enabled complete-rate model.")
     mode = params.get("ScenarioMode", "rates")
     if mode not in ("rates", "exploratory"):
@@ -212,7 +228,7 @@ def validate_case(params):
             raise ValueError("Invalid perforation geometry.")
         transport_key = model.get("package_transport_key")
         if transport_key:
-            transport = REGISTRY.get("package_transports", {}).get(transport_key)
+            transport = resolve_transport(model, params)
             material = params.get("FilmMaterial", "PP")
             if not isinstance(transport, dict) or material not in transport.get("materials", {}):
                 raise ValueError("Select PP or LDPE for this published package-transport model.")
@@ -236,6 +252,25 @@ def validate_case(params):
     from calculations import validate_temperature_profile
     validate_temperature_profile(params)
     return model
+
+
+FILM_INPUTS = ("FilmArea", "ThicknessMM", "OxygenP", "CarbonP", "EthyleneP")
+
+
+def resolve_transport(model, params):
+    film = REGISTRY["package_transports"].get(model.get("package_transport_key"))
+    material = params.get("FilmMaterial", "PP")
+    if params.get("PackageBasis") != "shared" or material not in ("HDPE", "Other"):
+        return film
+    area, thickness, *values = [finite(params.get(key), key) for key in FILM_INPUTS]
+    if min(area, thickness, *values) <= 0:
+        raise ValueError("Supply positive film area, thickness and all three permeabilities.")
+    config = {"thickness_mm": thickness,
+              "permeability_cm3_mm_m2_day_atm": dict(zip(("o2", "co2", "ethylene"), values))}
+    return {**film, "effective_area_m2": area, "materials": {material: config},
+            "source_table": "User film inputs; published perforation diffusivities only"}
+
+
 
 
 def simulate_case(params):
@@ -263,6 +298,7 @@ def simulate_case(params):
         return min(max(a["temperature"], b["temperature"]), max(min(a["temperature"], b["temperature"]), value))
 
     package = params.get("ScenarioMode", "rates") == "exploratory"
+    active_transport = resolve_transport(model, params) if package else None
     steps = math.floor(params["Test_days"] * 86400)
     sample_count = min(1000, steps + 1)
     indices = sorted({math.floor(i * steps / (sample_count - 1)) for i in range(sample_count)})
@@ -326,7 +362,7 @@ def simulate_case(params):
                 try:
                     transport_key = model.get("package_transport_key")
                     if transport_key:
-                        transport = REGISTRY["package_transports"][transport_key]
+                        transport = active_transport
                         if transport.get("variable_headspace"):
                             next_state = step_with_variable_headspace(
                                 state, current_rates, params["Wp"], state["headspace_l"], temperature,
@@ -365,7 +401,7 @@ def simulate_case(params):
         metadata["package_balance_basis"] = copy.deepcopy(REGISTRY["package_balance_basis"])
         transport_key = model.get("package_transport_key")
         if transport_key:
-            metadata["package_transport"] = copy.deepcopy(REGISTRY["package_transports"][transport_key])
+            metadata["package_transport"] = copy.deepcopy(active_transport)
             film = metadata["package_transport"]
             basis = metadata["package_balance_basis"]
             basis["pressure_kpa"] = film["pressure_atm"] * 101.325
@@ -376,7 +412,7 @@ def simulate_case(params):
                           else "Flexible headspace without bulk flow.")
                 metadata["engineering"] = " ".join((basis["notice"], method, film["nitrogen_note"]))
             else:
-                metadata["engineering"] = basis["notice"] + " Fixed nominal headspace; PP or LDPE film and perforation transfer."
+                metadata["engineering"] = basis["notice"] + f" Fixed nominal headspace; {params.get('FilmMaterial', 'PP')} film and perforation transfer."
         elif model["family"] == "range":
             metadata["engineering"] = (REGISTRY["package_balance_basis"]["notice"] + " Package gases use bounded air-reference rate midpoints held constant with gas composition; the reference data contain no gas-response equation. "
                                         "The configured oxygen/carbon-dioxide screening limits stop the run; these are not calibration limits. Perforation-only transfer and fixed biology are engineering assumptions; scavenger is disabled.")
@@ -399,13 +435,15 @@ def parse_case(values):
     commodity = values.get("Commodity")
     model_for(commodity)
     params = {"Commodity": commodity, "ScenarioMode": values.get("ScenarioMode", "rates")}
+    if "PackageBasis" in values:
+        params["PackageBasis"] = values["PackageBasis"]
     if "HeadspaceMode" in values:
         params["HeadspaceMode"] = values["HeadspaceMode"]
     for key in ("ModelCoefficients", "Registry", "Capability", "package_model", "ModelId"):
         if key in values:
             params[key] = values[key]
     defaults = {"Perforationdiamicron": 0, "NumberofPerfo": 0, "mryan": 0, "OxygenFraction": 0.209, "CO2Fraction": 0.0004}
-    for key in ("Wp", "StorageTemperature", "Test_days", *defaults, "RQ", "Density", "FreeHeadspaceL", "NitrogenFilmPermeabilityRatio", "NitrogenPermeabilityRatio"):
+    for key in ("Wp", "StorageTemperature", "Test_days", *defaults, "RQ", "Density", "FreeHeadspaceL", "FilmArea", "ThicknessMM", "OxygenP", "CarbonP", "EthyleneP", "NitrogenFilmPermeabilityRatio", "NitrogenPermeabilityRatio"):
         raw = values.get(key, defaults.get(key))
         if raw is not None and raw != "":
             try:
@@ -422,6 +460,8 @@ def parse_case(values):
     if "Stage" in values:
         params["Stage"] = values["Stage"]
     transport_key = model_for(commodity).get("package_transport_key")
+    if params.get("PackageBasis") == "shared":
+        transport_key = "feijoa_map_12c"
     if "FilmMaterial" in values and values["FilmMaterial"] != "":
         params["FilmMaterial"] = values["FilmMaterial"]
     if params["ScenarioMode"] == "exploratory" and transport_key:

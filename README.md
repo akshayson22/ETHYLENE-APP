@@ -18,7 +18,10 @@ database or retained simulation inputs/results are required.
 
 ## Scientific capabilities
 
-There are 28 scope choices, not 28 independently validated species models:
+The picker offers four temperature- and O₂-responsive models: avocado, banana,
+feijoa and Conference pear. Choose **Shared film** to compare them with identical
+transport assumptions. Original settings preserve the study-specific solvers.
+The registry retains 28 scopes for compatibility:
 
 - Original avocado package model: [Sonawane et al.](https://doi.org/10.1016/j.postharvbio.2023.112734),
   original kinetics, RQ=0.85, transport, scavenger and recurrence unchanged.
@@ -30,7 +33,7 @@ There are 28 scope choices, not 28 independently validated species models:
   for derived oxygen uptake and illustrative midpoint scenarios.
 - Fourteen reference-only choices; incomplete/censored evidence is not fabricated.
 
-Thirteen non-avocado scopes also permit an explicitly acknowledged exploratory
+In the underlying API, thirteen non-avocado scopes also permit an explicitly acknowledged exploratory
 package scenario with measured free headspace and no scavenger. These are
 banana, feijoa, Conference pear, Red/Golden Delicious apples, Bartlett and
 Anjou/Bosc/Comice pears, fig, mango, papaya, peach/nectarine, plum and tomato.

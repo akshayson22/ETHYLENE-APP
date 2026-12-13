@@ -11,19 +11,23 @@ window.createCommodityUI=function(form,onChange) {
   const el=(tag,text,className)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(className)node.className=className;return node;};
   const fmt=value=>value.toLocaleString(undefined,{maximumFractionDigits:3});
   let displayedId;
+  const basis=form.elements.PackageBasis;
+  let displayedBasis;
   const selected=()=>catalog.commodities.find(item=>item.id===select.value);
   function link(text,url) {const node=el('a',text);node.href=url;node.target='_blank';node.rel='noopener noreferrer';return node;}
   function sourceLink(item=selected()){return link(item.source_url?'Visit original scientific source':'Visit original data · UC Davis',item.source_url||catalog.source_base+item.source);}
   function setMode() {
-    const item=selected(),model=registry.models[item.id],isReference=model.family==='reference',isLegacy=model.family==='legacy';
-    if(displayedId!==undefined && displayedId!==item.id){
+    const item=selected(),model=registry.models[item.id],isReference=model.family==='reference',isLegacy=model.family==='legacy'&&basis.value!=='shared';
+    displayedBasis=basis.value;
+    document.querySelector('#packageJump').hidden=isLegacy;
+    if(displayedId!==undefined){
       for(const id of ['modelResults','referenceResults','productionRates','chartOxygen','chartEthylene','metricsRegion','diagnosticsRegion']){
         document.getElementById(id).replaceChildren();
       }
     }
     displayedId=item.id;
     icon.textContent=item.icon;icon.classList.remove('commodity-motion');void icon.offsetWidth;icon.classList.add('commodity-motion');
-    document.querySelector('#commodityDescription').textContent=isReference?'Reference evidence · complete model unavailable':isLegacy?'Original avocado package model':`${model.status} · ${model.scope}`;
+    document.querySelector('#commodityDescription').textContent=isReference?'Reference evidence · complete model unavailable':isLegacy?'Original avocado package model':basis.value==='shared'?`Shared film · ${model.scope}`:`${model.status} · ${model.scope}`;
     for(const name of ['Perforationdiamicron','NumberofPerfo','mryan','Vl']) {
       const field=form.elements[name].closest('.parameter-field');field.hidden=!isLegacy;
       field.querySelectorAll('input,button').forEach(node=>{node.disabled=!isLegacy;});
@@ -134,11 +138,12 @@ window.createCommodityUI=function(form,onChange) {
   }
   function reconcile(){
     if(!selected())select.value=displayedId||'avocado';
-    if(select.value===displayedId)return false;
+    if(select.value===displayedId&&displayedBasis===basis.value)return false;
     setMode();
     onChange();
     return true;
   }
+  basis.addEventListener('change',reconcile);
   select.addEventListener('input',reconcile);
   select.addEventListener('change',reconcile);
   if(!selected())select.value='avocado';
@@ -147,5 +152,5 @@ window.createCommodityUI=function(form,onChange) {
     renderEvidence,
     calculate(params){return {kind:'reference',commodityId:selected().id,metadata:{name:selected().name,note:selected().note,source:sourceLink().href,version:catalog.version},params:structuredClone(params),rows:rates.profile(selected(),params,window.TemperatureInterpolation)};},
     sourceLink,
-    reset(){comparisonTemperatures.clear();select.value='avocado';setMode();}};
+    reset(){comparisonTemperatures.clear();basis.value='study';select.value='avocado';setMode();}};
 };

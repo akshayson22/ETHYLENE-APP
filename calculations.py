@@ -110,7 +110,7 @@ def run_simulation(params):
     Runs the exact same model logic as your Tkinter version.
     Returns a dict with arrays for plotting and any extra info.
     """
-    if params.get("Commodity", "avocado") != "avocado":
+    if params.get("Commodity", "avocado") != "avocado" or params.get("PackageBasis", "study") != "study":
         from commodity_models import simulate_case
         return simulate_case(params)
     # Unpack params

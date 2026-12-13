@@ -27,6 +27,12 @@
     if(typeof experimental!=='boolean'||typeof package_mode!=='boolean')throw Error('Scenario permissions must be explicit booleans.');
     for(const[v,name]of[[t,'Temperature'],[oxygen,'Oxygen'],[co2,'CO₂'],[elapsed_h,'Elapsed hours']])finite(v,name);
     if(oxygen<0||co2<0||oxygen+co2>1||elapsed_h<0)throw Error('Gas fractions and elapsed time are invalid.');
+    if(family==='legacy'&&experimental&&package_mode){
+      if(t<0||t>30)throw Error('Avocado temperature must be 0–30 °C.');
+      const raw=(native?require('./simulation-worker.js'):root).productionRates(t,oxygen);
+      const rates={o2:raw.oxygen_consumption_ml_kg_h,co2:raw.respiration_co2_ml_kg_h,ethylene:raw.ethylene_production_ul_kg_h};
+      return {...rates,rq:.85,rq_status:'published',bounds:Object.fromEntries(Object.entries(rates).map(([k,v])=>[k,[v,v]]))};
+    }
     if(['reference','legacy'].includes(family))throw Error('Use the reference explorer or original avocado solver for this commodity.');
     if(t<model.temperature[0]||t>model.temperature[1])throw Error(`Supported temperature: ${model.temperature[0]}–${model.temperature[1]} °C.`);
     const inAir=oxygen>=.20&&oxygen<=.21&&co2>=0&&co2<=.001;
@@ -69,11 +75,25 @@
     if(Object.values(rates).some(value=>!Number.isFinite(value)||value<0))throw Error('Nonphysical gas rate; no result substituted.');
     return {...rates,rq,rq_status:rqStatus,bounds};
   }
+  function resolveTransport(model,params){
+    const film=registry.package_transports?.[model.package_transport_key],material=params.FilmMaterial;
+    if(params.PackageBasis!=='shared'||!['HDPE','Other'].includes(material))return film;
+    const [area,thickness,o2,co2,ethylene]=['FilmArea','ThicknessMM','OxygenP','CarbonP','EthyleneP'].map(key=>finite(params[key],key));
+    if(Math.min(area,thickness,o2,co2,ethylene)<=0)throw Error('Supply positive area, thickness and all permeabilities.');
+    return {...film,effective_area_m2:area,source_table:'User film inputs; published perforation diffusivities only',
+      materials:{[material]:{thickness_mm:thickness,permeability_cm3_mm_m2_day_atm:{o2,co2,ethylene}}}};
+  }
   function validateCase(params) {
     if(['ModelCoefficients','Registry','Capability','package_model'].some(key=>Object.hasOwn(params,key)))throw Error('Scientific coefficients and capabilities are server-owned.');
-    const model=modelFor(params.Commodity),mode=params.ScenarioMode??'rates';
+    let model=modelFor(params.Commodity),mode=params.ScenarioMode??'rates';
+    if(!['study','shared'].includes(params.PackageBasis??'study'))throw Error('Invalid packaging basis.');
+    if(params.PackageBasis==='shared'){
+      if(!['legacy','mmu_arrhenius','pear_static'].includes(model.family)||mode!=='exploratory'||Object.hasOwn(params,'HeadspaceMode'))
+        throw Error('Shared transport requires a complete model and fixed headspace.');
+      model={...model,package:'exploratory',package_transport_key:'feijoa_map_12c'};
+    }
     if(Object.hasOwn(params,'HeadspaceMode')&&(params.Commodity!=='banana'||mode!=='exploratory'))throw Error('Headspace mode requires a banana package.');
-    if(['legacy','reference'].includes(model.family))throw Error('This is not an enabled complete-rate model.');
+    if(model.family==='reference'||(model.family==='legacy'&&params.PackageBasis!=='shared'))throw Error('This is not an enabled complete-rate model.');
     if(!['rates','exploratory'].includes(mode))throw Error('Unknown scenario mode.');
     if(!(finite(params.Wp,'Produce mass')>0&&params.Wp<=6))throw Error('Produce mass must be positive and at most 6 kg.');
     if(!(finite(params.Test_days,'Duration')>=1/86400&&params.Test_days<=15))throw Error('Duration must be between one second and 15 days.');
@@ -98,7 +118,7 @@
       const diameter=finite(params.Perforationdiamicron,'Perforation diameter'),count=finite(params.NumberofPerfo,'Perforations');
       if(diameter<0||diameter>900||count<0||count>200||!Number.isInteger(count))throw Error('Invalid perforation geometry.');
       const transportKey=model.package_transport_key;
-      if(transportKey){const transport=registry.package_transports?.[transportKey],material=params.FilmMaterial??'PP';if(!transport||!Object.hasOwn(transport.materials,material))throw Error('Select PP or LDPE for this published package-transport model.');
+      if(transportKey){const transport=resolveTransport(model,params),material=params.FilmMaterial??'PP';if(!transport||!Object.hasOwn(transport.materials,material))throw Error('Select PP or LDPE for this published package-transport model.');
         if(transport.variable_headspace){
           if(!Object.hasOwn(params,'HeadspaceMode'))params.HeadspaceMode='vented';
           if(!['vented','flexible'].includes(params.HeadspaceMode))throw Error('Invalid headspace mode.');
@@ -118,7 +138,7 @@
     const steps=Math.floor(params.Test_days*86400),sampleCount=Math.min(1000,steps+1);
     const indices=[...new Set([...Array.from({length:sampleCount},(_,i)=>Math.floor(i*steps/(sampleCount-1))),...(!isPackage?profile.map(point=>point.day*86400):[])])].sort((a,b)=>a-b);
     let state={o2:params.OxygenFraction??.209,co2:params.CO2Fraction??.0004,ethylene:0};
-    const activeTransport=model.package_transport_key?registry.package_transports?.[model.package_transport_key]:null;
+    const activeTransport=model.package_transport_key?resolveTransport(model,params):null;
     if(isPackage&&activeTransport?.variable_headspace)state.headspace_l=params.FreeHeadspaceL;
     let rows=[],rateRows=[],valid=true,stoppedAt=null,sample=0,lastRates=null,previous=null;
     const warnings=new Set(),minimum=[Infinity,Infinity,Infinity],maximum=[-Infinity,-Infinity,-Infinity],auc=[0,0,0],extrema=new Map();
@@ -141,7 +161,7 @@
         previous=values;lastRates=rates;
         if(index<steps){
           try{
-            const transportKey=model.package_transport_key,transportData=transportKey?registry.package_transports[transportKey]:null;
+            const transportKey=model.package_transport_key,transportData=activeTransport;
             const next=transportData?.variable_headspace
               ?balance.advanceWithVariableHeadspace(state,rates,params.Wp,state.headspace_l,t,params.Perforationdiamicron,params.NumberofPerfo,transportData,params.FilmMaterial??'PP',params.NitrogenFilmPermeabilityRatio,1,params.HeadspaceMode==='vented')
               :transportKey
@@ -166,7 +186,7 @@
     if(model.family==='range'){metadata.limitations='Lower/upper source ranges are not replicates or confidence intervals. Point curves are exploratory range midpoints. RQ=1 is assumed unless edited; derived O₂ is not measured. No ripening or aging kinetics; no modified-atmosphere evidence.';metadata.native_units='CO₂ mL/kg/h; ethylene µL/kg/h; O₂ derived on an equivalent gas-volume basis using explicit RQ.';}
     if(isPackage){
       metadata.package_balance_basis=structuredClone(registry.package_balance_basis);
-      if(model.package_transport_key)metadata.package_transport=structuredClone(registry.package_transports[model.package_transport_key]);
+      if(model.package_transport_key)metadata.package_transport=structuredClone(activeTransport);
       else if(model.family==='range')metadata.engineering=`${registry.package_balance_basis.notice} Package gases use bounded air-reference rate midpoints held constant with gas composition; the reference data contain no gas-response equation. The configured oxygen/carbon-dioxide screening limits stop the run; these are not calibration limits. Perforation-only transfer and fixed biology are engineering assumptions; scavenger is disabled.`;
       else if(model.family==='pear_static')metadata.engineering=`${registry.package_balance_basis.notice} Stage-specific Conference pear static rates are used in an exploratory perforation-only package balance. The run stops at the source-scoped near-air gas limits; this is not the paper's full dynamic enzyme or package-validated model. Scavenger is disabled.`;
       else metadata.engineering=`${registry.package_balance_basis.notice} Scavenger is disabled; source-package validation is not claimed.`;
@@ -180,7 +200,7 @@
             ?'Pressure-balanced bulk flow through open perforations.':'Flexible headspace without bulk flow.';
           metadata.engineering=[basis.notice,method,transport.nitrogen_note].join(' ');
         }
-        else metadata.engineering=basis.notice+' Fixed nominal headspace; PP or LDPE film and perforation transfer.';
+        else metadata.engineering=basis.notice+' Fixed nominal headspace; '+(params.FilmMaterial??'PP')+' film and perforation transfer.';
       }
     }
     return {kind:isPackage?'package':'rates',valid,model:metadata,params:structuredClone(params),rows,rate_rows:rateRows,warnings:[...warnings].sort(),stopped_at:stoppedAt,

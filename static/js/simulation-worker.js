@@ -41,7 +41,7 @@ function temperatureCoefficients(temperature,diameter,perforations) {
   return [ko,ke,to,3*to,te,decay];
 }
 function simulate(params, spec) {
-  if(params.Commodity!==undefined&&params.Commodity!=='avocado') {
+  if(params.Commodity!==undefined&&params.Commodity!=='avocado'||(params.PackageBasis??'study')!=='study') {
     if(typeof module!=='undefined')return require('./commodity-models.js').simulate(params);
     return self.CommodityModels.simulate(params);
   }
@@ -131,7 +131,7 @@ function simulate(params, spec) {
 }
 if(typeof self!=="undefined") self.onmessage=async event=>{
   try {
-    if(event.data.params.Commodity&&event.data.params.Commodity!=='avocado') {
+    if(event.data.params.Commodity&&event.data.params.Commodity!=='avocado'||(event.data.params.PackageBasis??'study')!=='study') {
       if(!modelLoader)modelLoader=(async()=>{
         const local=name=>{const url=new URL(name,self.location.href);url.search=self.location.search;return url.href;};
         importScripts(...['profile-editing.js','published-models.js','package-balance.js','commodity-models.js'].map(local));
